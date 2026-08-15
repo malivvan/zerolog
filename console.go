@@ -41,7 +41,7 @@ var (
 )
 
 const (
-	consoleDefaultTimeFormat = time.Kitchen
+	consoleDefaultTimeFormat = "2006-01-02 15:04:05.000"
 )
 
 // Formatter transforms the input into a formatted string.

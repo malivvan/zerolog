@@ -1,6 +1,3 @@
-//go:build !binary_log
-// +build !binary_log
-
 package hlog_test
 
 import (
@@ -70,5 +67,5 @@ func Example_handler() {
 
 	h.ServeHTTP(httptest.NewRecorder(), &http.Request{})
 
-	// Output: {"level":"info","role":"my-service","host":"local-hostname","user":"current user","status":"ok","time":"2001-02-03T04:05:06Z","message":"Something happened"}
+	// Output: {"level":"info","role":"my-service","host":"local-hostname","user":"current user","status":"ok","time":"2001-02-03T04:05:06.000000007Z","message":"Something happened"}
 }

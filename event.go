@@ -29,6 +29,7 @@ type Event struct {
 	ch        []Hook          // hooks from context
 	skipFrame int             // The number of additional frames to skip when printing the caller.
 	ctx       context.Context // Optional Go context for event
+	enc       Encoder
 }
 
 func putEvent(e *Event) {
@@ -39,6 +40,7 @@ func putEvent(e *Event) {
 	e.ch = nil
 	e.skipFrame = 0
 	e.ctx = nil
+	e.enc = nil
 	e.buf = e.buf[:0]
 
 	// Proper usage of a sync.Pool requires each entry to have approximately
@@ -65,13 +67,14 @@ type LogArrayMarshaler interface {
 	MarshalZerologArray(a *Array)
 }
 
-func newEvent(w LevelWriter, level Level, stack bool, ctx context.Context, hooks []Hook) *Event {
+func newEvent(w LevelWriter, level Level, stack bool, ctx context.Context, hooks []Hook, enc Encoder) *Event {
 	e := eventPool.Get().(*Event)
 	e.buf = e.buf[:0]
 	e.stack = stack
 	e.ctx = ctx
 	e.ch = hooks
-	e.buf = enc.AppendBeginMarker(e.buf)
+	e.enc = enc
+	e.buf = e.enc.AppendBeginMarker(e.buf)
 	e.w = w
 	e.level = level
 	e.skipFrame = 0
@@ -83,8 +86,8 @@ func (e *Event) write() (err error) {
 		return nil
 	}
 	if e.level != Disabled {
-		e.buf = enc.AppendEndMarker(e.buf)
-		e.buf = enc.AppendLineBreak(e.buf)
+		e.buf = e.enc.AppendEndMarker(e.buf)
+		e.buf = e.enc.AppendLineBreak(e.buf)
 		if e.w != nil {
 			_, err = e.w.WriteLevel(e.level, e.buf)
 		}
@@ -152,7 +155,7 @@ func (e *Event) msg(msg string) {
 		hook.Run(e, e.level, msg)
 	}
 	if msg != "" {
-		e.buf = enc.AppendString(enc.AppendKey(e.buf, MessageFieldName), msg)
+		e.buf = e.enc.AppendString(e.enc.AppendKey(e.buf, MessageFieldName), msg)
 	}
 	if e.done != nil {
 		defer e.done(msg)
@@ -173,7 +176,7 @@ func (e *Event) Fields(fields interface{}) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = appendFields(e.buf, fields, e.stack, e.ctx, e.ch)
+	e.buf = appendFields(e.buf, fields, e.enc, e.stack, e.ctx, e.ch)
 	return e
 }
 
@@ -181,8 +184,8 @@ func (e *Event) Fields(fields interface{}) *Event {
 // Use e.CreateDict() to create the dictionary.
 func (e *Event) Dict(key string, dict *Event) *Event {
 	if e != nil {
-		dict.buf = enc.AppendEndMarker(dict.buf)
-		e.buf = append(enc.AppendKey(e.buf, key), dict.buf...)
+		dict.buf = e.enc.AppendEndMarker(dict.buf)
+		e.buf = append(e.enc.AppendKey(e.buf, key), dict.buf...)
 	}
 	putEvent(dict)
 	return e
@@ -194,9 +197,9 @@ func (e *Event) Dict(key string, dict *Event) *Event {
 // event and give it as argument the *Event.Dict method.
 func (e *Event) CreateDict() *Event {
 	if e == nil {
-		return newEvent(nil, DebugLevel, false, nil, nil)
+		return newEvent(nil, DebugLevel, false, nil, nil, NewJSONEncoder())
 	}
-	return newEvent(nil, DebugLevel, e.stack, e.ctx, e.ch)
+	return newEvent(nil, DebugLevel, e.stack, e.ctx, e.ch, e.enc)
 }
 
 // Dict creates an Event to be used with the *Event.Dict method.
@@ -206,7 +209,7 @@ func (e *Event) CreateDict() *Event {
 // the stack, hooks, and context from the parent event.
 // Deprecated: Use Event.CreateDict instead.
 func Dict() *Event {
-	return newEvent(nil, DebugLevel, false, nil, nil)
+	return newEvent(nil, DebugLevel, false, nil, nil, NewJSONEncoder())
 }
 
 // CreateArray creates an Array to be used with the *Event.Array method.
@@ -219,6 +222,7 @@ func (e *Event) CreateArray() *Array {
 		a.stack = e.stack
 		a.ctx = e.ctx
 		a.ch = e.ch
+		a.enc = e.enc
 	}
 	return a
 }
@@ -230,7 +234,7 @@ func (e *Event) Array(key string, arr LogArrayMarshaler) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendKey(e.buf, key)
+	e.buf = e.enc.AppendKey(e.buf, key)
 	var a *Array
 	if aa, ok := arr.(*Array); ok {
 		a = aa
@@ -243,9 +247,9 @@ func (e *Event) Array(key string, arr LogArrayMarshaler) *Event {
 }
 
 func (e *Event) appendObject(obj LogObjectMarshaler) {
-	e.buf = enc.AppendBeginMarker(e.buf)
+	e.buf = e.enc.AppendBeginMarker(e.buf)
 	obj.MarshalZerologObject(e)
-	e.buf = enc.AppendEndMarker(e.buf)
+	e.buf = e.enc.AppendEndMarker(e.buf)
 }
 
 // Object marshals an object that implement the LogObjectMarshaler interface.
@@ -253,9 +257,9 @@ func (e *Event) Object(key string, obj LogObjectMarshaler) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendKey(e.buf, key)
+	e.buf = e.enc.AppendKey(e.buf, key)
 	if obj == nil {
-		e.buf = enc.AppendNil(e.buf)
+		e.buf = e.enc.AppendNil(e.buf)
 
 		return e
 	}
@@ -272,14 +276,14 @@ func (e *Event) Objects(key string, objs []LogObjectMarshaler) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendArrayStart(enc.AppendKey(e.buf, key))
+	e.buf = e.enc.AppendArrayStart(e.enc.AppendKey(e.buf, key))
 	for i, obj := range objs {
-		e.buf = appendObject(e.buf, obj, e.stack, e.ctx, e.ch)
+		e.buf = appendObject(e.buf, obj, e.enc, e.stack, e.ctx, e.ch)
 		if i < (len(objs) - 1) {
-			e.buf = enc.AppendArrayDelim(e.buf)
+			e.buf = e.enc.AppendArrayDelim(e.buf)
 		}
 	}
-	e.buf = enc.AppendArrayEnd(e.buf)
+	e.buf = e.enc.AppendArrayEnd(e.buf)
 	return e
 }
 
@@ -316,7 +320,7 @@ func (e *Event) Str(key, val string) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendString(enc.AppendKey(e.buf, key), val)
+	e.buf = e.enc.AppendString(e.enc.AppendKey(e.buf, key), val)
 	return e
 }
 
@@ -327,7 +331,7 @@ func (e *Event) Strs(key string, vals []string) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendStrings(enc.AppendKey(e.buf, key), vals)
+	e.buf = e.enc.AppendStrings(e.enc.AppendKey(e.buf, key), vals)
 	return e
 }
 
@@ -345,7 +349,7 @@ func (e *Event) Stringer(key string, val fmt.Stringer) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendStringer(enc.AppendKey(e.buf, key), val)
+	e.buf = e.enc.AppendStringer(e.enc.AppendKey(e.buf, key), val)
 	return e
 }
 
@@ -358,7 +362,7 @@ func (e *Event) Stringers(key string, vals []fmt.Stringer) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendStringers(enc.AppendKey(e.buf, key), vals)
+	e.buf = e.enc.AppendStringers(e.enc.AppendKey(e.buf, key), vals)
 	return e
 }
 
@@ -380,7 +384,7 @@ func (e *Event) Bytes(key string, val []byte) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendBytes(enc.AppendKey(e.buf, key), val)
+	e.buf = e.enc.AppendBytes(e.enc.AppendKey(e.buf, key), val)
 	return e
 }
 
@@ -389,7 +393,7 @@ func (e *Event) Hex(key string, val []byte) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendHex(enc.AppendKey(e.buf, key), val)
+	e.buf = e.enc.AppendHex(e.enc.AppendKey(e.buf, key), val)
 	return e
 }
 
@@ -401,7 +405,7 @@ func (e *Event) RawJSON(key string, b []byte) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = appendJSON(enc.AppendKey(e.buf, key), b)
+	e.buf = e.enc.AppendEmbeddedJSON(e.enc.AppendKey(e.buf, key), b)
 	return e
 }
 
@@ -413,7 +417,7 @@ func (e *Event) RawCBOR(key string, b []byte) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = appendCBOR(enc.AppendKey(e.buf, key), b)
+	e.buf = e.enc.AppendEmbeddedCBOR(e.enc.AppendKey(e.buf, key), b)
 	return e
 }
 
@@ -519,7 +523,7 @@ func (e *Event) Bool(key string, b bool) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendBool(enc.AppendKey(e.buf, key), b)
+	e.buf = e.enc.AppendBool(e.enc.AppendKey(e.buf, key), b)
 	return e
 }
 
@@ -528,7 +532,7 @@ func (e *Event) Bools(key string, b []bool) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendBools(enc.AppendKey(e.buf, key), b)
+	e.buf = e.enc.AppendBools(e.enc.AppendKey(e.buf, key), b)
 	return e
 }
 
@@ -537,7 +541,7 @@ func (e *Event) Int(key string, i int) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInt(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInt(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -546,7 +550,7 @@ func (e *Event) Ints(key string, i []int) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInts(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInts(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -555,7 +559,7 @@ func (e *Event) Int8(key string, i int8) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInt8(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInt8(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -564,7 +568,7 @@ func (e *Event) Ints8(key string, i []int8) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInts8(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInts8(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -573,7 +577,7 @@ func (e *Event) Int16(key string, i int16) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInt16(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInt16(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -582,7 +586,7 @@ func (e *Event) Ints16(key string, i []int16) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInts16(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInts16(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -591,7 +595,7 @@ func (e *Event) Int32(key string, i int32) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInt32(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInt32(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -600,7 +604,7 @@ func (e *Event) Ints32(key string, i []int32) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInts32(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInts32(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -609,7 +613,7 @@ func (e *Event) Int64(key string, i int64) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInt64(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInt64(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -618,7 +622,7 @@ func (e *Event) Ints64(key string, i []int64) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendInts64(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInts64(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -627,7 +631,7 @@ func (e *Event) Uint(key string, i uint) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUint(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUint(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -636,7 +640,7 @@ func (e *Event) Uints(key string, i []uint) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUints(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUints(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -645,7 +649,7 @@ func (e *Event) Uint8(key string, i uint8) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUint8(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUint8(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -654,7 +658,7 @@ func (e *Event) Uints8(key string, i []uint8) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUints8(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUints8(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -663,7 +667,7 @@ func (e *Event) Uint16(key string, i uint16) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUint16(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUint16(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -672,7 +676,7 @@ func (e *Event) Uints16(key string, i []uint16) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUints16(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUints16(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -681,7 +685,7 @@ func (e *Event) Uint32(key string, i uint32) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUint32(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUint32(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -690,7 +694,7 @@ func (e *Event) Uints32(key string, i []uint32) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUints32(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUints32(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -699,7 +703,7 @@ func (e *Event) Uint64(key string, i uint64) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUint64(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUint64(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -708,7 +712,7 @@ func (e *Event) Uints64(key string, i []uint64) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendUints64(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendUints64(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -717,7 +721,7 @@ func (e *Event) Float32(key string, f float32) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendFloat32(enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
+	e.buf = e.enc.AppendFloat32(e.enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
 	return e
 }
 
@@ -726,7 +730,7 @@ func (e *Event) Floats32(key string, f []float32) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendFloats32(enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
+	e.buf = e.enc.AppendFloats32(e.enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
 	return e
 }
 
@@ -735,7 +739,7 @@ func (e *Event) Float64(key string, f float64) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendFloat64(enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
+	e.buf = e.enc.AppendFloat64(e.enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
 	return e
 }
 
@@ -744,7 +748,7 @@ func (e *Event) Floats64(key string, f []float64) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendFloats64(enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
+	e.buf = e.enc.AppendFloats64(e.enc.AppendKey(e.buf, key), f, FloatingPointPrecision)
 	return e
 }
 
@@ -757,7 +761,7 @@ func (e *Event) Timestamp() *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendTime(enc.AppendKey(e.buf, TimestampFieldName), TimestampFunc(), TimeFieldFormat)
+	e.buf = e.enc.AppendTime(e.enc.AppendKey(e.buf, TimestampFieldName), TimestampFunc(), TimeFieldFormat)
 	return e
 }
 
@@ -766,7 +770,7 @@ func (e *Event) Time(key string, t time.Time) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendTime(enc.AppendKey(e.buf, key), t, TimeFieldFormat)
+	e.buf = e.enc.AppendTime(e.enc.AppendKey(e.buf, key), t, TimeFieldFormat)
 	return e
 }
 
@@ -775,7 +779,7 @@ func (e *Event) Times(key string, t []time.Time) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendTimes(enc.AppendKey(e.buf, key), t, TimeFieldFormat)
+	e.buf = e.enc.AppendTimes(e.enc.AppendKey(e.buf, key), t, TimeFieldFormat)
 	return e
 }
 
@@ -786,7 +790,7 @@ func (e *Event) Dur(key string, d time.Duration) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendDuration(enc.AppendKey(e.buf, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
+	e.buf = e.enc.AppendDuration(e.enc.AppendKey(e.buf, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
 	return e
 }
 
@@ -797,7 +801,7 @@ func (e *Event) Durs(key string, d []time.Duration) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendDurations(enc.AppendKey(e.buf, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
+	e.buf = e.enc.AppendDurations(e.enc.AppendKey(e.buf, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
 	return e
 }
 
@@ -812,7 +816,7 @@ func (e *Event) TimeDiff(key string, t time.Time, start time.Time) *Event {
 	if t.After(start) {
 		d = t.Sub(start)
 	}
-	e.buf = enc.AppendDuration(enc.AppendKey(e.buf, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
+	e.buf = e.enc.AppendDuration(e.enc.AppendKey(e.buf, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
 	return e
 }
 
@@ -829,7 +833,7 @@ func (e *Event) Interface(key string, i interface{}) *Event {
 	if obj, ok := i.(LogObjectMarshaler); ok {
 		return e.Object(key, obj)
 	}
-	e.buf = enc.AppendInterface(enc.AppendKey(e.buf, key), i)
+	e.buf = e.enc.AppendInterface(e.enc.AppendKey(e.buf, key), i)
 	return e
 }
 
@@ -838,7 +842,7 @@ func (e *Event) Type(key string, val interface{}) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendType(enc.AppendKey(e.buf, key), val)
+	e.buf = e.enc.AppendType(e.enc.AppendKey(e.buf, key), val)
 	return e
 }
 
@@ -868,7 +872,7 @@ func (e *Event) caller(skip int) *Event {
 		return e
 	}
 	if pc, file, line, ok := runtime.Caller(skip + e.skipFrame); ok {
-		e.buf = enc.AppendString(enc.AppendKey(e.buf, CallerFieldName), CallerMarshalFunc(pc, file, line))
+		e.buf = e.enc.AppendString(e.enc.AppendKey(e.buf, CallerFieldName), CallerMarshalFunc(pc, file, line))
 	}
 	return e
 }
@@ -878,7 +882,7 @@ func (e *Event) IPAddr(key string, ip net.IP) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendIPAddr(enc.AppendKey(e.buf, key), ip)
+	e.buf = e.enc.AppendIPAddr(e.enc.AppendKey(e.buf, key), ip)
 	return e
 }
 
@@ -887,7 +891,7 @@ func (e *Event) IPAddrs(key string, ip []net.IP) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendIPAddrs(enc.AppendKey(e.buf, key), ip)
+	e.buf = e.enc.AppendIPAddrs(e.enc.AppendKey(e.buf, key), ip)
 	return e
 }
 
@@ -896,7 +900,7 @@ func (e *Event) IPPrefix(key string, pfx net.IPNet) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendIPPrefix(enc.AppendKey(e.buf, key), pfx)
+	e.buf = e.enc.AppendIPPrefix(e.enc.AppendKey(e.buf, key), pfx)
 	return e
 }
 
@@ -905,7 +909,7 @@ func (e *Event) IPPrefixes(key string, pfx []net.IPNet) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendIPPrefixes(enc.AppendKey(e.buf, key), pfx)
+	e.buf = e.enc.AppendIPPrefixes(e.enc.AppendKey(e.buf, key), pfx)
 	return e
 }
 
@@ -914,6 +918,6 @@ func (e *Event) MACAddr(key string, ha net.HardwareAddr) *Event {
 	if e == nil {
 		return e
 	}
-	e.buf = enc.AppendMACAddr(enc.AppendKey(e.buf, key), ha)
+	e.buf = e.enc.AppendMACAddr(e.enc.AppendKey(e.buf, key), ha)
 	return e
 }

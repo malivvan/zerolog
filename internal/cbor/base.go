@@ -17,3 +17,13 @@ func (e Encoder) AppendKey(dst []byte, key string) []byte {
 	}
 	return e.AppendString(dst, key)
 }
+
+// AppendEmbeddedJSON adds a tag and embeds input JSON as such.
+func (e Encoder) AppendEmbeddedJSON(dst, s []byte) []byte {
+	return AppendEmbeddedJSON(dst, s)
+}
+
+// AppendEmbeddedCBOR adds a tag and embeds input CBOR as such.
+func (e Encoder) AppendEmbeddedCBOR(dst, s []byte) []byte {
+	return AppendEmbeddedCBOR(dst, s)
+}

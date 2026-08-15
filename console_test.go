@@ -166,7 +166,49 @@ func TestConsoleWriter(t *testing.T) {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
 
-		expectedOutput := ts.Format(time.Kitchen) + " DBG Foobar foo=bar\n"
+		expectedOutput := ts.Format("2006-01-02 15:04:05.000") + " DBG Foobar foo=bar\n"
+		actualOutput := buf.String()
+		if actualOutput != expectedOutput {
+			t.Errorf("Unexpected output %q, want: %q", actualOutput, expectedOutput)
+		}
+	})
+
+	t.Run("Default time format has millisecond resolution", func(t *testing.T) {
+		buf := &bytes.Buffer{}
+		w := zerolog.ConsoleWriter{Out: buf, NoColor: true}
+
+		ts := time.Unix(0, 123456789)
+		d := ts.UTC().Format(time.RFC3339Nano)
+		_, err := w.Write([]byte(`{"time": "` + d + `", "level": "debug", "message": "Foobar"}`))
+		if err != nil {
+			t.Errorf("Unexpected error when writing output: %s", err)
+		}
+
+		expectedOutput := ts.Format("2006-01-02 15:04:05.000") + " DBG Foobar\n"
+		actualOutput := buf.String()
+		if actualOutput != expectedOutput {
+			t.Errorf("Unexpected output %q, want: %q", actualOutput, expectedOutput)
+		}
+	})
+
+	t.Run("Nanosecond time format resolution", func(t *testing.T) {
+		of := zerolog.TimeFieldFormat
+		defer func() {
+			zerolog.TimeFieldFormat = of
+		}()
+		zerolog.TimeFieldFormat = time.RFC3339Nano
+
+		buf := &bytes.Buffer{}
+		w := zerolog.ConsoleWriter{Out: buf, TimeFormat: "2006-01-02 15:04:05.000000000", NoColor: true}
+
+		ts := time.Unix(0, 123456789)
+		d := ts.UTC().Format(time.RFC3339Nano)
+		_, err := w.Write([]byte(`{"time": "` + d + `", "level": "debug", "message": "Foobar"}`))
+		if err != nil {
+			t.Errorf("Unexpected error when writing output: %s", err)
+		}
+
+		expectedOutput := ts.Format("2006-01-02 15:04:05.000000000") + " DBG Foobar\n"
 		actualOutput := buf.String()
 		if actualOutput != expectedOutput {
 			t.Errorf("Unexpected output %q, want: %q", actualOutput, expectedOutput)
@@ -301,7 +343,7 @@ func TestConsoleWriter(t *testing.T) {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
 
-		expectedOutput := ts.Format(time.Kitchen) + " ERR Foobar error=Error aaa=bbb\n"
+		expectedOutput := ts.Format("2006-01-02 15:04:05.000") + " ERR Foobar error=Error aaa=bbb\n"
 		actualOutput := buf.String()
 		if actualOutput != expectedOutput {
 			t.Errorf("Unexpected output %q, want: %q", actualOutput, expectedOutput)
@@ -339,7 +381,7 @@ func TestConsoleWriter(t *testing.T) {
 		}
 
 		// Define the expected output with forward slashes
-		expectedOutput := ts.Format(time.Kitchen) + " DBG foo/bar.go > Foobar foo=bar\n"
+		expectedOutput := ts.Format("2006-01-02 15:04:05.000") + " DBG foo/bar.go > Foobar foo=bar\n"
 
 		// Get the actual output and normalize path separators to forward slashes
 		actualOutput := buf.String()

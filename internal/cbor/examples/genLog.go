@@ -11,6 +11,13 @@ import (
 	"github.com/malivvan/zerolog"
 )
 
+var (
+	outFile    = flag.String("out", "<stdout>", "Output File to which logs will be written to (WILL overwrite if already present).")
+	numLogs    = flag.Int("num", 10, "Number of log messages to generate.")
+	doCompress = flag.Bool("compress", false, "Enable inline compressed writer")
+	useCBOR    = flag.Bool("cbor", false, "Use CBOR (binary) encoding instead of JSON")
+)
+
 func writeLog(fname string, count int, useCompress bool) {
 	opFile := os.Stdout
 	if fname != "<stdout>" {
@@ -35,7 +42,11 @@ func writeLog(fname string, count int, useCompress bool) {
 	}
 
 	zerolog.TimestampFunc = func() time.Time { return time.Now().Round(time.Second) }
-	log := zerolog.New(f).With().
+	logger := zerolog.New(f)
+	if *useCBOR {
+		logger = logger.Encoder(zerolog.NewCBOREncoder())
+	}
+	log := logger.With().
 		Timestamp().
 		Logger()
 	for i := 0; i < count; i++ {
@@ -45,10 +56,6 @@ func writeLog(fname string, count int, useCompress bool) {
 }
 
 func main() {
-	outFile := flag.String("out", "<stdout>", "Output File to which logs will be written to (WILL overwrite if already present).")
-	numLogs := flag.Int("num", 10, "Number of log messages to generate.")
-	doCompress := flag.Bool("compress", false, "Enable inline compressed writer")
-
 	flag.Parse()
 
 	writeLog(*outFile, *numLogs, *doCompress)

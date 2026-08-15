@@ -1,36 +1,34 @@
-on: [push, pull_request]
-name: Test
+name: "test"
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+    branches: ["master"]
+
 jobs:
   test:
     strategy:
-      matrix:
-        go-version: [1.23.x, 1.24.x]
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+      fail-fast: true
+    runs-on: "ubuntu-latest"
     steps:
-    - name: Install Go
-      uses: actions/setup-go@v7
-      with:
-        go-version: ${{ matrix.go-version }}
-    - name: Checkout code
-      uses: actions/checkout@v6
-    - uses: actions/cache@v5
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-    - name: Test
-      run: go test -race -bench . -benchmem ./...
-    - name: Test CBOR
-      run: go test -tags binary_log -race ./...
-  coverage:
-    runs-on: ubuntu-latest
-    steps:
-    - name: Update coverage report
-      uses: ncruces/go-coverage-report@main
-      with:
-        report: 'true'
-        chart: 'true'
-        amend: 'true'
-      continue-on-error: true
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26'
+          go-version-file: 'go.mod'
+          cache: true
+          cache-dependency-path: 'go.sum'
+      - run: go version
+      - name: Install dependencies
+        run: go mod download
+      - name: Build
+        run: go build -v ./...
+      - name: Run Unit tests
+        run: go test -race -covermode atomic -coverprofile=covprofile ./...
+      - name: Install goveralls
+        run: go install github.com/mattn/goveralls@latest
+      - name: Send coverage
+        env:
+          COVERALLS_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
+        run: goveralls -coverprofile=covprofile -service=github

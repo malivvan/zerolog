@@ -19,13 +19,13 @@ func isNilValue(e error) bool {
 	}
 }
 
-func appendFields(dst []byte, fields interface{}, stack bool, ctx context.Context, hooks []Hook) []byte {
+func appendFields(dst []byte, fields interface{}, enc Encoder, stack bool, ctx context.Context, hooks []Hook) []byte {
 	switch fields := fields.(type) {
 	case []interface{}:
 		if n := len(fields); n&0x1 == 1 { // odd number
 			fields = fields[:n-1]
 		}
-		dst = appendFieldList(dst, fields, stack, ctx, hooks)
+		dst = appendFieldList(dst, fields, enc, stack, ctx, hooks)
 	case map[string]interface{}:
 		keys := make([]string, 0, len(fields))
 		for key := range fields {
@@ -35,14 +35,14 @@ func appendFields(dst []byte, fields interface{}, stack bool, ctx context.Contex
 		kv := make([]interface{}, 2)
 		for _, key := range keys {
 			kv[0], kv[1] = key, fields[key]
-			dst = appendFieldList(dst, kv, stack, ctx, hooks)
+			dst = appendFieldList(dst, kv, enc, stack, ctx, hooks)
 		}
 	}
 	return dst
 }
 
-func appendObject(dst []byte, obj LogObjectMarshaler, stack bool, ctx context.Context, hooks []Hook) []byte {
-	e := newEvent(LevelWriterAdapter{io.Discard}, DebugLevel, stack, ctx, hooks)
+func appendObject(dst []byte, obj LogObjectMarshaler, enc Encoder, stack bool, ctx context.Context, hooks []Hook) []byte {
+	e := newEvent(LevelWriterAdapter{io.Discard}, DebugLevel, stack, ctx, hooks, enc)
 	e.buf = e.buf[:0] // discard the beginning marker added by newEvent
 	e.appendObject(obj)
 	dst = append(dst, e.buf...)
@@ -50,7 +50,7 @@ func appendObject(dst []byte, obj LogObjectMarshaler, stack bool, ctx context.Co
 	return dst
 }
 
-func appendFieldList(dst []byte, kvList []interface{}, stack bool, ctx context.Context, hooks []Hook) []byte {
+func appendFieldList(dst []byte, kvList []interface{}, enc Encoder, stack bool, ctx context.Context, hooks []Hook) []byte {
 	for i, n := 0, len(kvList); i < n; i += 2 {
 		key, val := kvList[i], kvList[i+1]
 		if key, ok := key.(string); ok {
@@ -68,7 +68,7 @@ func appendFieldList(dst []byte, kvList []interface{}, stack bool, ctx context.C
 			case nil:
 				dst = enc.AppendNil(dst)
 			case LogObjectMarshaler:
-				dst = appendObject(dst, m, stack, ctx, hooks)
+				dst = appendObject(dst, m, enc, stack, ctx, hooks)
 			case error:
 				if !isNilValue(m) {
 					dst = enc.AppendString(dst, m.Error())
@@ -85,7 +85,7 @@ func appendFieldList(dst []byte, kvList []interface{}, stack bool, ctx context.C
 					return dst // do nothing with nil errors
 				case LogObjectMarshaler:
 					dst = enc.AppendKey(dst, ErrorStackFieldName)
-					dst = appendObject(dst, m, stack, ctx, hooks)
+					dst = appendObject(dst, m, enc, stack, ctx, hooks)
 				case error:
 					dst = enc.AppendKey(dst, ErrorStackFieldName)
 					dst = enc.AppendString(dst, m.Error())
@@ -104,7 +104,7 @@ func appendFieldList(dst []byte, kvList []interface{}, stack bool, ctx context.C
 				case nil:
 					dst = enc.AppendNil(dst)
 				case LogObjectMarshaler:
-					dst = appendObject(dst, m, stack, ctx, hooks)
+					dst = appendObject(dst, m, enc, stack, ctx, hooks)
 				case error:
 					if !isNilValue(m) {
 						dst = enc.AppendString(dst, m.Error())
@@ -123,7 +123,7 @@ func appendFieldList(dst []byte, kvList []interface{}, stack bool, ctx context.C
 		case []LogObjectMarshaler:
 			dst = enc.AppendArrayStart(dst)
 			for i, obj := range val {
-				dst = appendObject(dst, obj, stack, ctx, hooks)
+				dst = appendObject(dst, obj, enc, stack, ctx, hooks)
 				if i < (len(val) - 1) {
 					dst = enc.AppendArrayDelim(dst)
 				}
@@ -299,10 +299,10 @@ func appendFieldList(dst []byte, kvList []interface{}, stack bool, ctx context.C
 		case net.HardwareAddr:
 			dst = enc.AppendMACAddr(dst, val)
 		case json.RawMessage:
-			dst = appendJSON(dst, val)
+			dst = enc.AppendEmbeddedJSON(dst, val)
 		default:
 			if lom, ok := val.(LogObjectMarshaler); ok {
-				dst = appendObject(dst, lom, stack, ctx, hooks)
+				dst = appendObject(dst, lom, enc, stack, ctx, hooks)
 			} else {
 				dst = enc.AppendInterface(dst, val)
 			}

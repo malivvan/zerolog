@@ -1,6 +1,3 @@
-//go:build !binary_log
-// +build !binary_log
-
 package log_test
 
 import (
@@ -23,6 +20,9 @@ func setup() {
 	// If you set zerolog.TimeFieldFormat to an empty string,
 	// logs will write with UNIX time
 	zerolog.TimeFieldFormat = ""
+	// The log package init() sets the global level from the LOG_LEVEL
+	// environment variable; reset it so all example levels are enabled.
+	zerolog.SetGlobalLevel(zerolog.TraceLevel)
 	// In order to always output a static time to stdout for these
 	// examples to pass, we need to override zerolog.TimestampFunc
 	// and log.Logger globals -- you would not normally need to do this

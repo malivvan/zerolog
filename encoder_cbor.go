@@ -1,18 +1,14 @@
-//go:build binary_log
-// +build binary_log
-
 package zerolog
 
-// This file contains bindings to do binary encoding.
+// encoder_cbor.go file contains bindings to generate
+// binary (CBOR) encoded byte stream.
 
 import (
 	"github.com/malivvan/zerolog/internal/cbor"
 )
 
 var (
-	_ encoder = (*cbor.Encoder)(nil)
-
-	enc = cbor.Encoder{}
+	_ Encoder = cbor.Encoder{}
 )
 
 func init() {
@@ -22,25 +18,10 @@ func init() {
 	}
 }
 
-func appendJSON(dst []byte, j []byte) []byte {
-	return cbor.AppendEmbeddedJSON(dst, j)
-}
-func appendCBOR(dst []byte, c []byte) []byte {
-	return cbor.AppendEmbeddedCBOR(dst, c)
-}
-
-// decodeIfBinaryToString - converts a binary formatted log msg to a
-// JSON formatted String Log message.
-func decodeIfBinaryToString(in []byte) string {
-	return cbor.DecodeIfBinaryToString(in)
-}
-
-func decodeObjectToStr(in []byte) string {
-	return cbor.DecodeObjectToStr(in)
-}
-
-// decodeIfBinaryToBytes - converts a binary formatted log msg to a
-// JSON formatted Bytes Log message.
-func decodeIfBinaryToBytes(in []byte) []byte {
-	return cbor.DecodeIfBinaryToBytes(in)
+// NewCBOREncoder returns the CBOR (binary) log message encoder.
+// Select it at runtime with Logger.Encoder, e.g.:
+//
+//	logger := zerolog.New(w).Encoder(zerolog.NewCBOREncoder())
+func NewCBOREncoder() Encoder {
+	return cbor.Encoder{}
 }

@@ -235,6 +235,7 @@ type Logger struct {
 	hooks   []Hook
 	stack   bool
 	ctx     context.Context
+	enc     Encoder
 }
 
 // New creates a root logger with given output writer. If the output writer implements
@@ -252,7 +253,7 @@ func New(w io.Writer) Logger {
 	if !ok {
 		lw = LevelWriterAdapter{w}
 	}
-	return Logger{w: lw, level: TraceLevel}
+	return Logger{w: lw, level: TraceLevel, enc: NewJSONEncoder()}
 }
 
 // Nop returns a disabled logger for which all operation are no-op.
@@ -266,6 +267,7 @@ func (l Logger) Output(w io.Writer) Logger {
 	l2.level = l.level
 	l2.sampler = l.sampler
 	l2.stack = l.stack
+	l2.enc = l.enc
 	if len(l.hooks) > 0 {
 		l2.hooks = append(l2.hooks, l.hooks...)
 	}
@@ -285,7 +287,7 @@ func (l Logger) With() Context {
 	} else {
 		// This is needed for AppendKey to not check len of input
 		// thus making it inlinable
-		l.context = enc.AppendBeginMarker(l.context)
+		l.context = l.enc.AppendBeginMarker(l.context)
 	}
 	return Context{l}
 }
@@ -302,7 +304,7 @@ func (l *Logger) UpdateContext(update func(c Context) Context) {
 		l.context = make([]byte, 0, 500)
 	}
 	if len(l.context) == 0 {
-		l.context = enc.AppendBeginMarker(l.context)
+		l.context = l.enc.AppendBeginMarker(l.context)
 	}
 	c := update(Context{*l})
 	l.context = c.l.context
@@ -317,6 +319,14 @@ func (l Logger) Level(lvl Level) Logger {
 // GetLevel returns the current Level of l.
 func (l Logger) GetLevel() Level {
 	return l.level
+}
+
+// Encoder returns a logger with the e log message encoder (JSON, CBOR, ...).
+// By default, loggers use the JSON encoder; use NewCBOREncoder to produce
+// binary logs or provide your own Encoder implementation for other formats.
+func (l Logger) Encoder(e Encoder) Logger {
+	l.enc = e
+	return l
 }
 
 // Sample returns a logger with the s sampler.
@@ -494,19 +504,19 @@ func (l *Logger) newEvent(level Level, done func(string)) *Event {
 		}
 		return nil
 	}
-	e := newEvent(l.w, level, l.stack, l.ctx, l.hooks)
+	e := newEvent(l.w, level, l.stack, l.ctx, l.hooks, l.enc)
 	e.done = done
 	if level != NoLevel && LevelFieldName != "" {
 		e.Str(LevelFieldName, LevelFieldMarshalFunc(level))
 	}
 	if len(l.context) > 1 {
-		e.buf = enc.AppendObjectData(e.buf, l.context)
+		e.buf = l.enc.AppendObjectData(e.buf, l.context)
 	}
 	return e
 }
 
 func (l *Logger) scratchEvent() *Event {
-	return newEvent(LevelWriterAdapter{io.Discard}, DebugLevel, l.stack, l.ctx, l.hooks)
+	return newEvent(LevelWriterAdapter{io.Discard}, DebugLevel, l.stack, l.ctx, l.hooks, l.enc)
 }
 
 // disabled returns true if the logger is a disabled or nop logger.

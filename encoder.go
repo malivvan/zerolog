@@ -1,11 +1,15 @@
 package zerolog
 
 import (
+	"fmt"
 	"net"
 	"time"
 )
 
-type encoder interface {
+// Encoder is the interface implemented by the log message encoders
+// (JSON, CBOR, ...). The logger output format is chosen at runtime by
+// selecting the encoder passed to New or Logger.Encoder.
+type Encoder interface {
 	AppendArrayDelim(dst []byte) []byte
 	AppendArrayEnd(dst []byte) []byte
 	AppendArrayStart(dst []byte) []byte
@@ -15,6 +19,8 @@ type encoder interface {
 	AppendBytes(dst, s []byte) []byte
 	AppendDuration(dst []byte, d time.Duration, unit time.Duration, format string, useInt bool, precision int) []byte
 	AppendDurations(dst []byte, vals []time.Duration, unit time.Duration, format string, useInt bool, precision int) []byte
+	AppendEmbeddedCBOR(dst []byte, c []byte) []byte
+	AppendEmbeddedJSON(dst []byte, j []byte) []byte
 	AppendEndMarker(dst []byte) []byte
 	AppendFloat32(dst []byte, val float32, precision int) []byte
 	AppendFloat64(dst []byte, val float64, precision int) []byte
@@ -22,7 +28,9 @@ type encoder interface {
 	AppendFloats64(dst []byte, vals []float64, precision int) []byte
 	AppendHex(dst, s []byte) []byte
 	AppendIPAddr(dst []byte, ip net.IP) []byte
+	AppendIPAddrs(dst []byte, vals []net.IP) []byte
 	AppendIPPrefix(dst []byte, pfx net.IPNet) []byte
+	AppendIPPrefixes(dst []byte, vals []net.IPNet) []byte
 	AppendInt(dst []byte, val int) []byte
 	AppendInt16(dst []byte, val int16) []byte
 	AppendInt32(dst []byte, val int32) []byte
@@ -40,9 +48,12 @@ type encoder interface {
 	AppendNil(dst []byte) []byte
 	AppendObjectData(dst []byte, o []byte) []byte
 	AppendString(dst []byte, s string) []byte
+	AppendStringer(dst []byte, val fmt.Stringer) []byte
+	AppendStringers(dst []byte, vals []fmt.Stringer) []byte
 	AppendStrings(dst []byte, vals []string) []byte
 	AppendTime(dst []byte, t time.Time, format string) []byte
 	AppendTimes(dst []byte, vals []time.Time, format string) []byte
+	AppendType(dst []byte, i interface{}) []byte
 	AppendUint(dst []byte, val uint) []byte
 	AppendUint16(dst []byte, val uint16) []byte
 	AppendUint32(dst []byte, val uint32) []byte

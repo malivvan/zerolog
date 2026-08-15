@@ -1,6 +1,3 @@
-//go:build binary_log
-// +build binary_log
-
 package zerolog
 
 import (
@@ -15,7 +12,7 @@ import (
 
 func ExampleLogger_With() {
 	dst := bytes.Buffer{}
-	log := New(&dst).
+	log := New(&dst).Encoder(NewCBOREncoder()).
 		With().
 		Str("foo", "bar").
 		Logger()
@@ -28,7 +25,7 @@ func ExampleLogger_With() {
 
 func ExampleLogger_Level() {
 	dst := bytes.Buffer{}
-	log := New(&dst).Level(WarnLevel)
+	log := New(&dst).Encoder(NewCBOREncoder()).Level(WarnLevel)
 
 	log.Info().Msg("filtered out message")
 	log.Error().Msg("kept message")
@@ -39,7 +36,7 @@ func ExampleLogger_Level() {
 
 func ExampleLogger_Sample() {
 	dst := bytes.Buffer{}
-	log := New(&dst).Sample(&BasicSampler{N: 2})
+	log := New(&dst).Encoder(NewCBOREncoder()).Sample(&BasicSampler{N: 2})
 
 	log.Info().Msg("message 1")
 	log.Info().Msg("message 2")
@@ -72,7 +69,7 @@ func ExampleLogger_Hook() {
 	var messageHook MessageHook = "The message"
 
 	dst := bytes.Buffer{}
-	log := New(&dst).Hook(levelNameHook).Hook(messageHook)
+	log := New(&dst).Encoder(NewCBOREncoder()).Hook(levelNameHook).Hook(messageHook)
 
 	log.Info().Msg("hello world")
 
@@ -82,7 +79,7 @@ func ExampleLogger_Hook() {
 
 func ExampleLogger_Print() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Print("hello world")
 
@@ -92,7 +89,7 @@ func ExampleLogger_Print() {
 
 func ExampleLogger_Printf() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Printf("hello %s", "world")
 
@@ -102,7 +99,7 @@ func ExampleLogger_Printf() {
 
 func ExampleLogger_Trace() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Trace().
 		Str("foo", "bar").
@@ -115,7 +112,7 @@ func ExampleLogger_Trace() {
 
 func ExampleLogger_Debug() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Debug().
 		Str("foo", "bar").
@@ -128,7 +125,7 @@ func ExampleLogger_Debug() {
 
 func ExampleLogger_Info() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Info().
 		Str("foo", "bar").
@@ -141,7 +138,7 @@ func ExampleLogger_Info() {
 
 func ExampleLogger_Warn() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Warn().
 		Str("foo", "bar").
@@ -153,7 +150,7 @@ func ExampleLogger_Warn() {
 
 func ExampleLogger_Error() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Error().
 		Err(errors.New("some error")).
@@ -165,7 +162,7 @@ func ExampleLogger_Error() {
 
 func ExampleLogger_WithLevel() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.WithLevel(InfoLevel).
 		Msg("hello world")
@@ -176,7 +173,7 @@ func ExampleLogger_WithLevel() {
 
 func ExampleLogger_Write() {
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Logger()
 
@@ -191,7 +188,7 @@ func ExampleLogger_Write() {
 
 func ExampleLogger_Log() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Log().
 		Str("foo", "bar").
@@ -204,7 +201,7 @@ func ExampleLogger_Log() {
 
 func ExampleEvent_Dict() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	e := log.Log().
 		Str("foo", "bar")
@@ -242,7 +239,7 @@ func (uu Users) MarshalZerologArray(a *Array) {
 
 func ExampleEvent_Array() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	e := log.Log().
 		Str("foo", "bar")
@@ -259,7 +256,7 @@ func ExampleEvent_Array() {
 
 func ExampleEvent_Array_object() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	// Users implements LogArrayMarshaler
 	u := Users{
@@ -278,7 +275,7 @@ func ExampleEvent_Array_object() {
 
 func ExampleEvent_Object() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	// User implements LogObjectMarshaler
 	u := User{"John", 35, time.Time{}}
@@ -300,7 +297,7 @@ func ExampleContext_Objects() {
 	u := []LogObjectMarshaler{User{"John", 35, time.Time{}}, User{"Bob", 55, time.Time{}}}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Objects("users", u).
 		Logger()
@@ -315,7 +312,7 @@ func ExampleEvent_EmbedObject() {
 	price := Price{val: 6449, prec: 2, unit: "$"}
 
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Log().
 		Str("foo", "bar").
@@ -328,7 +325,7 @@ func ExampleEvent_EmbedObject() {
 
 func ExampleEvent_Interface() {
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	obj := struct {
 		Name string `json:"name"`
@@ -349,7 +346,7 @@ func ExampleEvent_Dur() {
 	d := time.Duration(10 * time.Second)
 
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Log().
 		Str("foo", "bar").
@@ -367,7 +364,7 @@ func ExampleEvent_Durs() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Log().
 		Str("foo", "bar").
@@ -385,7 +382,7 @@ func ExampleEvent_Fields_map() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Log().
 		Str("foo", "bar").
@@ -403,7 +400,7 @@ func ExampleEvent_Fields_slice() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst)
+	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Log().
 		Str("foo", "bar").
@@ -416,7 +413,7 @@ func ExampleEvent_Fields_slice() {
 
 func ExampleContext_Dict() {
 	dst := bytes.Buffer{}
-	ctx := New(&dst).With().
+	ctx := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar")
 
 	logger := ctx.Dict("dict", ctx.CreateDict().
@@ -432,7 +429,7 @@ func ExampleContext_Dict() {
 
 func ExampleContext_Array() {
 	dst := bytes.Buffer{}
-	ctx := New(&dst).With().
+	ctx := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar")
 
 	logger := ctx.Array("array", ctx.CreateArray().
@@ -454,7 +451,7 @@ func ExampleContext_Array_object() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Array("users", u).
 		Logger()
@@ -485,7 +482,7 @@ func ExampleContext_EmbedObject() {
 	price := Price{val: 6449, prec: 2, unit: "$"}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		EmbedObject(price).
 		Logger()
@@ -500,7 +497,7 @@ func ExampleContext_Object() {
 	u := User{"John", 35, time.Time{}}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Object("user", u).
 		Logger()
@@ -519,7 +516,7 @@ func ExampleContext_Interface() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Interface("obj", obj).
 		Logger()
@@ -534,7 +531,7 @@ func ExampleContext_Dur() {
 	d := time.Duration(10 * time.Second)
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Dur("dur", d).
 		Logger()
@@ -552,7 +549,7 @@ func ExampleContext_Durs() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Durs("durs", d).
 		Logger()
@@ -570,7 +567,7 @@ func ExampleContext_Fields_map() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Fields(fields).
 		Logger()
@@ -588,7 +585,7 @@ func ExampleContext_Fields_slice() {
 	}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Fields(fields).
 		Logger()
@@ -604,7 +601,7 @@ func ExampleContext_IPAddr() {
 	ipV6 := net.IP{0x20, 0x01, 0x0d, 0xb8, 0x85, 0xa3, 0x00, 0x00, 0x00, 0x00, 0x8a, 0x2e, 0x03, 0x70, 0x73, 0x34}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		IPAddr("v4", ipV4).
 		IPAddr("v6", ipV6).
@@ -620,7 +617,7 @@ func ExampleContext_IPPrefix() {
 	pfxV6 := net.IPNet{IP: net.IP{0x20, 0x01, 0x0d, 0xb8, 0x85, 0xa3, 0x00, 0x00, 0x00, 0x00, 0x8a, 0x2e, 0x03, 0x70, 0x73, 0x00}, Mask: net.CIDRMask(64, 128)}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		IPPrefix("v4", pfxV4).
 		IPPrefix("v6", pfxV6).
@@ -635,7 +632,7 @@ func ExampleContext_MACAddr() {
 	mac := net.HardwareAddr{0x12, 0x34, 0x56, 0x78, 0x90, 0xab}
 
 	dst := bytes.Buffer{}
-	log := New(&dst).With().
+	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		MACAddr("mac", mac).
 		Logger()

@@ -22,14 +22,14 @@ func (c Context) Logger() Logger {
 // Only map[string]interface{} and []interface{} are accepted. []interface{} must
 // alternate string keys and arbitrary values, and extraneous ones are ignored.
 func (c Context) Fields(fields interface{}) Context {
-	c.l.context = appendFields(c.l.context, fields, c.l.stack, c.l.ctx, c.l.hooks)
+	c.l.context = appendFields(c.l.context, fields, c.l.enc, c.l.stack, c.l.ctx, c.l.hooks)
 	return c
 }
 
 // Dict adds the field key with the dict to the logger context.
 func (c Context) Dict(key string, dict *Event) Context {
-	dict.buf = enc.AppendEndMarker(dict.buf)
-	c.l.context = append(enc.AppendKey(c.l.context, key), dict.buf...)
+	dict.buf = c.l.enc.AppendEndMarker(dict.buf)
+	c.l.context = append(c.l.enc.AppendKey(c.l.context, key), dict.buf...)
 	putEvent(dict)
 	return c
 }
@@ -39,7 +39,7 @@ func (c Context) Dict(key string, dict *Event) Context {
 // Call usual field methods like Str, Int etc to add fields to this
 // event and give it as argument the Context.Dict method.
 func (c Context) CreateDict() *Event {
-	return newEvent(nil, DebugLevel, c.l.stack, c.l.ctx, c.l.hooks)
+	return newEvent(nil, DebugLevel, c.l.stack, c.l.ctx, c.l.hooks, c.l.enc)
 }
 
 // CreateArray creates an Array to be used with the Context.Array method.
@@ -51,6 +51,7 @@ func (c Context) CreateArray() *Array {
 	a.stack = c.l.stack
 	a.ctx = c.l.ctx
 	a.ch = c.l.hooks
+	a.enc = c.l.enc
 	return a
 }
 
@@ -58,7 +59,7 @@ func (c Context) CreateArray() *Array {
 // Use c.CreateArray() to create the array or pass a type that
 // implement the LogArrayMarshaler interface.
 func (c Context) Array(key string, arr LogArrayMarshaler) Context {
-	c.l.context = enc.AppendKey(c.l.context, key)
+	c.l.context = c.l.enc.AppendKey(c.l.context, key)
 	if arr, ok := arr.(*Array); ok {
 		c.l.context = arr.write(c.l.context)
 		return c
@@ -73,7 +74,7 @@ func (c Context) Array(key string, arr LogArrayMarshaler) Context {
 func (c Context) Object(key string, obj LogObjectMarshaler) Context {
 	e := c.l.scratchEvent()
 	e.Object(key, obj)
-	c.l.context = enc.AppendObjectData(c.l.context, e.buf)
+	c.l.context = c.l.enc.AppendObjectData(c.l.context, e.buf)
 	putEvent(e)
 	return c
 }
@@ -85,7 +86,7 @@ func (c Context) Object(key string, obj LogObjectMarshaler) Context {
 func (c Context) Objects(key string, objs []LogObjectMarshaler) Context {
 	e := c.l.scratchEvent()
 	e.Objects(key, objs)
-	c.l.context = enc.AppendObjectData(c.l.context, e.buf)
+	c.l.context = c.l.enc.AppendObjectData(c.l.context, e.buf)
 	putEvent(e)
 	return c
 }
@@ -102,14 +103,14 @@ func (c Context) ObjectsV(key string, objs ...LogObjectMarshaler) Context {
 func (c Context) EmbedObject(obj LogObjectMarshaler) Context {
 	e := c.l.scratchEvent()
 	e.EmbedObject(obj)
-	c.l.context = enc.AppendObjectData(c.l.context, e.buf)
+	c.l.context = c.l.enc.AppendObjectData(c.l.context, e.buf)
 	putEvent(e)
 	return c
 }
 
 // Str adds the field key with val as a string to the logger context.
 func (c Context) Str(key, val string) Context {
-	c.l.context = enc.AppendString(enc.AppendKey(c.l.context, key), val)
+	c.l.context = c.l.enc.AppendString(c.l.enc.AppendKey(c.l.context, key), val)
 	return c
 }
 
@@ -117,7 +118,7 @@ func (c Context) Str(key, val string) Context {
 //
 // This is the array version that accepts a slice of string values.
 func (c Context) Strs(key string, vals []string) Context {
-	c.l.context = enc.AppendStrings(enc.AppendKey(c.l.context, key), vals)
+	c.l.context = c.l.enc.AppendStrings(c.l.enc.AppendKey(c.l.context, key), vals)
 	return c
 }
 
@@ -131,11 +132,11 @@ func (c Context) StrsV(key string, vals ...string) Context {
 // Stringer adds the field key with val.String() (or null if val is nil) to the logger context.
 func (c Context) Stringer(key string, val fmt.Stringer) Context {
 	if val != nil {
-		c.l.context = enc.AppendString(enc.AppendKey(c.l.context, key), val.String())
+		c.l.context = c.l.enc.AppendString(c.l.enc.AppendKey(c.l.context, key), val.String())
 		return c
 	}
 
-	c.l.context = enc.AppendInterface(enc.AppendKey(c.l.context, key), nil)
+	c.l.context = c.l.enc.AppendInterface(c.l.enc.AppendKey(c.l.context, key), nil)
 	return c
 }
 
@@ -144,7 +145,7 @@ func (c Context) Stringer(key string, val fmt.Stringer) Context {
 //
 // This is the array version that accepts a slice of fmt.Stringer values.
 func (c Context) Stringers(key string, vals []fmt.Stringer) Context {
-	c.l.context = enc.AppendStringers(enc.AppendKey(c.l.context, key), vals)
+	c.l.context = c.l.enc.AppendStringers(c.l.enc.AppendKey(c.l.context, key), vals)
 	return c
 }
 
@@ -159,13 +160,13 @@ func (c Context) StringersV(key string, vals ...fmt.Stringer) Context {
 
 // Bytes adds the field key with val as a []byte to the logger context.
 func (c Context) Bytes(key string, val []byte) Context {
-	c.l.context = enc.AppendBytes(enc.AppendKey(c.l.context, key), val)
+	c.l.context = c.l.enc.AppendBytes(c.l.enc.AppendKey(c.l.context, key), val)
 	return c
 }
 
 // Hex adds the field key with val as a hex string to the logger context.
 func (c Context) Hex(key string, val []byte) Context {
-	c.l.context = enc.AppendHex(enc.AppendKey(c.l.context, key), val)
+	c.l.context = c.l.enc.AppendHex(c.l.enc.AppendKey(c.l.context, key), val)
 	return c
 }
 
@@ -174,7 +175,7 @@ func (c Context) Hex(key string, val []byte) Context {
 // No sanity check is performed on b; it must not contain carriage returns and
 // be valid JSON.
 func (c Context) RawJSON(key string, b []byte) Context {
-	c.l.context = appendJSON(enc.AppendKey(c.l.context, key), b)
+	c.l.context = c.l.enc.AppendEmbeddedJSON(c.l.enc.AppendKey(c.l.context, key), b)
 	return c
 }
 
@@ -236,157 +237,157 @@ func (c Context) Ctx(ctx context.Context) Context {
 
 // Bool adds the field key with val as a bool to the logger context.
 func (c Context) Bool(key string, b bool) Context {
-	c.l.context = enc.AppendBool(enc.AppendKey(c.l.context, key), b)
+	c.l.context = c.l.enc.AppendBool(c.l.enc.AppendKey(c.l.context, key), b)
 	return c
 }
 
 // Bools adds the field key with val as a []bool to the logger context.
 func (c Context) Bools(key string, b []bool) Context {
-	c.l.context = enc.AppendBools(enc.AppendKey(c.l.context, key), b)
+	c.l.context = c.l.enc.AppendBools(c.l.enc.AppendKey(c.l.context, key), b)
 	return c
 }
 
 // Int adds the field key with i as a int to the logger context.
 func (c Context) Int(key string, i int) Context {
-	c.l.context = enc.AppendInt(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInt(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Ints adds the field key with i as a []int to the logger context.
 func (c Context) Ints(key string, i []int) Context {
-	c.l.context = enc.AppendInts(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInts(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Int8 adds the field key with i as a int8 to the logger context.
 func (c Context) Int8(key string, i int8) Context {
-	c.l.context = enc.AppendInt8(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInt8(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Ints8 adds the field key with i as a []int8 to the logger context.
 func (c Context) Ints8(key string, i []int8) Context {
-	c.l.context = enc.AppendInts8(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInts8(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Int16 adds the field key with i as a int16 to the logger context.
 func (c Context) Int16(key string, i int16) Context {
-	c.l.context = enc.AppendInt16(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInt16(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Ints16 adds the field key with i as a []int16 to the logger context.
 func (c Context) Ints16(key string, i []int16) Context {
-	c.l.context = enc.AppendInts16(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInts16(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Int32 adds the field key with i as a int32 to the logger context.
 func (c Context) Int32(key string, i int32) Context {
-	c.l.context = enc.AppendInt32(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInt32(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Ints32 adds the field key with i as a []int32 to the logger context.
 func (c Context) Ints32(key string, i []int32) Context {
-	c.l.context = enc.AppendInts32(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInts32(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Int64 adds the field key with i as a int64 to the logger context.
 func (c Context) Int64(key string, i int64) Context {
-	c.l.context = enc.AppendInt64(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInt64(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Ints64 adds the field key with i as a []int64 to the logger context.
 func (c Context) Ints64(key string, i []int64) Context {
-	c.l.context = enc.AppendInts64(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInts64(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uint adds the field key with i as a uint to the logger context.
 func (c Context) Uint(key string, i uint) Context {
-	c.l.context = enc.AppendUint(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUint(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uints adds the field key with i as a []uint to the logger context.
 func (c Context) Uints(key string, i []uint) Context {
-	c.l.context = enc.AppendUints(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUints(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uint8 adds the field key with i as a uint8 to the logger context.
 func (c Context) Uint8(key string, i uint8) Context {
-	c.l.context = enc.AppendUint8(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUint8(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uints8 adds the field key with i as a []uint8 to the logger context.
 func (c Context) Uints8(key string, i []uint8) Context {
-	c.l.context = enc.AppendUints8(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUints8(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uint16 adds the field key with i as a uint16 to the logger context.
 func (c Context) Uint16(key string, i uint16) Context {
-	c.l.context = enc.AppendUint16(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUint16(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uints16 adds the field key with i as a []uint16 to the logger context.
 func (c Context) Uints16(key string, i []uint16) Context {
-	c.l.context = enc.AppendUints16(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUints16(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uint32 adds the field key with i as a uint32 to the logger context.
 func (c Context) Uint32(key string, i uint32) Context {
-	c.l.context = enc.AppendUint32(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUint32(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uints32 adds the field key with i as a []uint32 to the logger context.
 func (c Context) Uints32(key string, i []uint32) Context {
-	c.l.context = enc.AppendUints32(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUints32(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uint64 adds the field key with i as a uint64 to the logger context.
 func (c Context) Uint64(key string, i uint64) Context {
-	c.l.context = enc.AppendUint64(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUint64(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Uints64 adds the field key with i as a []uint64 to the logger context.
 func (c Context) Uints64(key string, i []uint64) Context {
-	c.l.context = enc.AppendUints64(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendUints64(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Float32 adds the field key with f as a float32 to the logger context.
 func (c Context) Float32(key string, f float32) Context {
-	c.l.context = enc.AppendFloat32(enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
+	c.l.context = c.l.enc.AppendFloat32(c.l.enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
 	return c
 }
 
 // Floats32 adds the field key with f as a []float32 to the logger context.
 func (c Context) Floats32(key string, f []float32) Context {
-	c.l.context = enc.AppendFloats32(enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
+	c.l.context = c.l.enc.AppendFloats32(c.l.enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
 	return c
 }
 
 // Float64 adds the field key with f as a float64 to the logger context.
 func (c Context) Float64(key string, f float64) Context {
-	c.l.context = enc.AppendFloat64(enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
+	c.l.context = c.l.enc.AppendFloat64(c.l.enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
 	return c
 }
 
 // Floats64 adds the field key with f as a []float64 to the logger context.
 func (c Context) Floats64(key string, f []float64) Context {
-	c.l.context = enc.AppendFloats64(enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
+	c.l.context = c.l.enc.AppendFloats64(c.l.enc.AppendKey(c.l.context, key), f, FloatingPointPrecision)
 	return c
 }
 
@@ -410,25 +411,25 @@ func (c Context) Timestamp() Context {
 
 // Time adds the field key with t formatted as string using zerolog.TimeFieldFormat.
 func (c Context) Time(key string, t time.Time) Context {
-	c.l.context = enc.AppendTime(enc.AppendKey(c.l.context, key), t, TimeFieldFormat)
+	c.l.context = c.l.enc.AppendTime(c.l.enc.AppendKey(c.l.context, key), t, TimeFieldFormat)
 	return c
 }
 
 // Times adds the field key with t formatted as string using zerolog.TimeFieldFormat.
 func (c Context) Times(key string, t []time.Time) Context {
-	c.l.context = enc.AppendTimes(enc.AppendKey(c.l.context, key), t, TimeFieldFormat)
+	c.l.context = c.l.enc.AppendTimes(c.l.enc.AppendKey(c.l.context, key), t, TimeFieldFormat)
 	return c
 }
 
 // Dur adds the field key with d divided by unit and stored as a float.
 func (c Context) Dur(key string, d time.Duration) Context {
-	c.l.context = enc.AppendDuration(enc.AppendKey(c.l.context, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
+	c.l.context = c.l.enc.AppendDuration(c.l.enc.AppendKey(c.l.context, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
 	return c
 }
 
 // Durs adds the field key with d divided by unit and stored as a float.
 func (c Context) Durs(key string, d []time.Duration) Context {
-	c.l.context = enc.AppendDurations(enc.AppendKey(c.l.context, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
+	c.l.context = c.l.enc.AppendDurations(c.l.enc.AppendKey(c.l.context, key), d, DurationFieldUnit, DurationFieldFormat, DurationFieldInteger, FloatingPointPrecision)
 	return c
 }
 
@@ -437,13 +438,13 @@ func (c Context) Interface(key string, i interface{}) Context {
 	if obj, ok := i.(LogObjectMarshaler); ok {
 		return c.Object(key, obj)
 	}
-	c.l.context = enc.AppendInterface(enc.AppendKey(c.l.context, key), i)
+	c.l.context = c.l.enc.AppendInterface(c.l.enc.AppendKey(c.l.context, key), i)
 	return c
 }
 
 // Type adds the field key with val's type using reflection.
 func (c Context) Type(key string, val interface{}) Context {
-	c.l.context = enc.AppendType(enc.AppendKey(c.l.context, key), val)
+	c.l.context = c.l.enc.AppendType(c.l.enc.AppendKey(c.l.context, key), val)
 	return c
 }
 
@@ -454,7 +455,7 @@ func (c Context) Any(key string, i interface{}) Context {
 
 // Reset removes all the context fields.
 func (c Context) Reset() Context {
-	c.l.context = enc.AppendBeginMarker(make([]byte, 0, 500))
+	c.l.context = c.l.enc.AppendBeginMarker(make([]byte, 0, 500))
 	return c
 }
 
@@ -506,30 +507,30 @@ func (c Context) Stack() Context {
 
 // IPAddr adds the field key with ip as a net.IP IPv4 or IPv6 Address to the context
 func (c Context) IPAddr(key string, ip net.IP) Context {
-	c.l.context = enc.AppendIPAddr(enc.AppendKey(c.l.context, key), ip)
+	c.l.context = c.l.enc.AppendIPAddr(c.l.enc.AppendKey(c.l.context, key), ip)
 	return c
 }
 
 // IPAddrs adds the field key with ip as a []net.IP array of IPv4 or IPv6 Address to the context
 func (c Context) IPAddrs(key string, ip []net.IP) Context {
-	c.l.context = enc.AppendIPAddrs(enc.AppendKey(c.l.context, key), ip)
+	c.l.context = c.l.enc.AppendIPAddrs(c.l.enc.AppendKey(c.l.context, key), ip)
 	return c
 }
 
 // IPPrefix adds the field key with pfx as a []net.IPNet IPv4 or IPv6 Prefix (address and mask) to the context
 func (c Context) IPPrefix(key string, pfx net.IPNet) Context {
-	c.l.context = enc.AppendIPPrefix(enc.AppendKey(c.l.context, key), pfx)
+	c.l.context = c.l.enc.AppendIPPrefix(c.l.enc.AppendKey(c.l.context, key), pfx)
 	return c
 }
 
 // IPPrefix adds the field key with pfx as a []net.IPNet array of IPv4 or IPv6 Prefix (address and mask) to the context
 func (c Context) IPPrefixes(key string, pfx []net.IPNet) Context {
-	c.l.context = enc.AppendIPPrefixes(enc.AppendKey(c.l.context, key), pfx)
+	c.l.context = c.l.enc.AppendIPPrefixes(c.l.enc.AppendKey(c.l.context, key), pfx)
 	return c
 }
 
 // MACAddr adds the field key with ha as a net.HardwareAddr MAC address to the context
 func (c Context) MACAddr(key string, ha net.HardwareAddr) Context {
-	c.l.context = enc.AppendMACAddr(enc.AppendKey(c.l.context, key), ha)
+	c.l.context = c.l.enc.AppendMACAddr(c.l.enc.AppendKey(c.l.context, key), ha)
 	return c
 }

@@ -1,4 +1,4 @@
-// +build !binary_log
+//go:build !windows
 // +build !windows
 
 package zerolog

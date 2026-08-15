@@ -19,7 +19,7 @@ func newSlogLogger(buf *bytes.Buffer) *slog.Logger {
 }
 
 // decodeOutput converts the buffer contents to a JSON string,
-// handling CBOR-encoded output when built with the binary_log tag.
+// handling CBOR-encoded output produced by a CBOR encoder.
 func decodeOutput(buf *bytes.Buffer) string {
 	p := buf.Bytes()
 	if len(p) == 0 || p[0] < 0x7F {

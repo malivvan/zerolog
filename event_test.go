@@ -1,6 +1,3 @@
-//go:build !binary_log
-// +build !binary_log
-
 package zerolog
 
 import (
@@ -32,7 +29,7 @@ func TestEvent_AnErr(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil)
+			e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
 			e = e.AnErr("err", tt.err)
 			err := e.write()
 			if err != nil {
@@ -67,7 +64,7 @@ func (o loggableObject) MarshalZerologObject(e *Event) {
 func TestEvent_Object(t *testing.T) {
 	t.Run("ObjectWithNil", func(t *testing.T) {
 		var buf bytes.Buffer
-		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil)
+		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
 		e = e.Object("obj", nil)
 		err := e.write()
 		if err != nil {
@@ -83,7 +80,7 @@ func TestEvent_Object(t *testing.T) {
 
 	t.Run("EmbedObjectWithNil", func(t *testing.T) {
 		var buf bytes.Buffer
-		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil)
+		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
 		e = e.EmbedObject(nil)
 		err := e.write()
 		if err != nil {
@@ -120,7 +117,7 @@ func TestEvent_Object(t *testing.T) {
 		ctx := context.WithValue(context.Background(), contextKey, "ctx-object")
 
 		var buf bytes.Buffer
-		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, true, ctx, []Hook{ctxHook})
+		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, true, ctx, []Hook{ctxHook}, NewJSONEncoder())
 		e = e.Object("obj", loggableObject{member: "object-value"})
 		e.Msg("hello")
 
@@ -140,7 +137,7 @@ func TestEvent_Object(t *testing.T) {
 		ctx := context.WithValue(context.Background(), contextKey, "ctx-embed")
 
 		var buf bytes.Buffer
-		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, ctx, []Hook{ctxHook})
+		e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, ctx, []Hook{ctxHook}, NewJSONEncoder())
 		e = e.EmbedObject(loggableObject{member: "embedded-value"})
 		e.Msg("hello")
 
@@ -378,7 +375,7 @@ func TestEvent_WithNilEvent(t *testing.T) {
 
 func TestEvent_MsgFunc(t *testing.T) {
 	var buf bytes.Buffer
-	e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil)
+	e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
 
 	called := false
 	e.MsgFunc(func() string {
@@ -398,7 +395,7 @@ func TestEvent_MsgFunc(t *testing.T) {
 
 func TestEvent_CallerRuntimeFail(t *testing.T) {
 	var buf bytes.Buffer
-	e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil)
+	e := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
 
 	// Set a very large skipFrame to make runtime.Caller fail
 	e.CallerSkipFrame(1000)
@@ -414,7 +411,7 @@ func TestEvent_CallerRuntimeFail(t *testing.T) {
 }
 
 func TestEvent_DoneHandler(t *testing.T) {
-	e := newEvent(nil, InfoLevel, false, nil, nil)
+	e := newEvent(nil, InfoLevel, false, nil, nil, NewJSONEncoder())
 
 	// Set up a done handler to capture calls
 	var called bool
@@ -457,7 +454,7 @@ func TestEvent_Msg_ErrorHandlerNil(t *testing.T) {
 	// Create a LevelWriter that always returns an error
 	mockWriter := &badLevelWriter{err: errors.New("write error")}
 
-	e := newEvent(mockWriter, InfoLevel, false, nil, nil)
+	e := newEvent(mockWriter, InfoLevel, false, nil, nil, NewJSONEncoder())
 	if e == nil {
 		t.Fatal("Event should not be nil")
 	}
