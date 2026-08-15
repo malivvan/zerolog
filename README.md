@@ -267,13 +267,6 @@ When mutating a logger context, prefer creating a child logger with `With()` ins
 
 zero is optimized for low allocation and high throughput. See the project benchmarks and the public logbench site for current numbers.
 
-## Related projects
-
-- [grpc-zero](https://github.com/cheapRoc/grpc-zero)
-- [overlog](https://github.com/Trendyol/overlog)
-- [zeror](https://github.com/go-logr/zeror)
-- [logze](https://github.com/maxbolgarin/logze)
-
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
