@@ -1,21 +1,22 @@
-package zerolog_test
+package zero_test
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/malivvan/zerolog"
-	"github.com/malivvan/zerolog/internal/cbor"
+	"github.com/malivvan/zero"
+	"github.com/malivvan/zero/internal/cbor"
 )
 
 func newSlogLogger(buf *bytes.Buffer) *slog.Logger {
-	zl := zerolog.New(buf)
-	return slog.New(zerolog.NewSlogHandler(zl))
+	zl := zero.New(buf)
+	return slog.New(zero.NewSlogHandler(zl))
 }
 
 // decodeOutput converts the buffer contents to a JSON string,
@@ -55,8 +56,8 @@ func TestSlogHandler_BasicInfo(t *testing.T) {
 
 func TestSlogHandler_Debug(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf).Level(zerolog.DebugLevel)
-	logger := slog.New(zerolog.NewSlogHandler(zl))
+	zl := zero.New(&buf).Level(zero.DebugLevel)
+	logger := slog.New(zero.NewSlogHandler(zl))
 
 	logger.Debug("debug msg")
 
@@ -180,8 +181,8 @@ func TestSlogHandler_WithErrorAttr(t *testing.T) {
 
 func TestSlogHandler_WithAttrs(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	child := handler.WithAttrs([]slog.Attr{
 		slog.String("component", "auth"),
@@ -205,8 +206,8 @@ func TestSlogHandler_WithAttrs(t *testing.T) {
 
 func TestSlogHandler_WithAttrsEmpty(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	// WithAttrs with empty slice should return same handler
 	child := handler.WithAttrs(nil)
@@ -217,8 +218,8 @@ func TestSlogHandler_WithAttrsEmpty(t *testing.T) {
 
 func TestSlogHandler_WithGroup(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	child := handler.WithGroup("request")
 	logger := slog.New(child)
@@ -236,8 +237,8 @@ func TestSlogHandler_WithGroup(t *testing.T) {
 
 func TestSlogHandler_WithGroupEmpty(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	// WithGroup with empty name should return same handler
 	child := handler.WithGroup("")
@@ -248,8 +249,8 @@ func TestSlogHandler_WithGroupEmpty(t *testing.T) {
 
 func TestSlogHandler_WithNestedGroups(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	child := handler.WithGroup("http").WithGroup("request")
 	logger := slog.New(child)
@@ -264,8 +265,8 @@ func TestSlogHandler_WithNestedGroups(t *testing.T) {
 
 func TestSlogHandler_WithGroupAndAttrs(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	child := handler.WithGroup("server").WithAttrs([]slog.Attr{
 		slog.String("host", "localhost"),
@@ -303,8 +304,8 @@ func TestSlogHandler_GroupAttrInRecord(t *testing.T) {
 
 func TestSlogHandler_LevelFiltering(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf).Level(zerolog.WarnLevel)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf).Level(zero.WarnLevel)
+	handler := zero.NewSlogHandler(zl)
 
 	// Debug should be filtered
 	if handler.Enabled(nil, slog.LevelDebug) {
@@ -326,8 +327,8 @@ func TestSlogHandler_LevelFiltering(t *testing.T) {
 
 func TestSlogHandler_FilteredMessageNotWritten(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf).Level(zerolog.ErrorLevel)
-	logger := slog.New(zerolog.NewSlogHandler(zl))
+	zl := zero.New(&buf).Level(zero.ErrorLevel)
+	logger := slog.New(zero.NewSlogHandler(zl))
 
 	logger.Info("should not appear")
 
@@ -392,12 +393,12 @@ func (v testLogValuer) LogValue() slog.Value {
 
 func TestSlogHandler_WithAttrsImmutability(t *testing.T) {
 	var buf1, buf2 bytes.Buffer
-	zl1 := zerolog.New(&buf1)
-	zl2 := zerolog.New(&buf2)
+	zl1 := zero.New(&buf1)
+	zl2 := zero.New(&buf2)
 
-	handler := zerolog.NewSlogHandler(zl1)
+	handler := zero.NewSlogHandler(zl1)
 	child1 := handler.WithAttrs([]slog.Attr{slog.String("from", "child1")})
-	_ = zerolog.NewSlogHandler(zl2).WithAttrs([]slog.Attr{slog.String("from", "child2")})
+	_ = zero.NewSlogHandler(zl2).WithAttrs([]slog.Attr{slog.String("from", "child2")})
 
 	slog.New(child1).Info("test")
 
@@ -421,14 +422,14 @@ func TestSlogHandler_LevelMapping(t *testing.T) {
 
 	for _, tt := range tests {
 		var buf bytes.Buffer
-		zl := zerolog.New(&buf).Level(zerolog.TraceLevel)
-		logger := slog.New(zerolog.NewSlogHandler(zl))
+		zl := zero.New(&buf).Level(zero.TraceLevel)
+		logger := slog.New(zero.NewSlogHandler(zl))
 
 		logger.Log(nil, tt.slogLevel, "test")
 
 		m := decodeJSON(t, &buf)
 		if m["level"] != tt.wantLevel {
-			t.Errorf("slog level %d: expected zerolog level %q, got %q",
+			t.Errorf("slog level %d: expected zero level %q, got %q",
 				tt.slogLevel, tt.wantLevel, m["level"])
 		}
 		buf.Reset()
@@ -449,8 +450,8 @@ func TestSlogHandler_EmptyMessage(t *testing.T) {
 
 func TestSlogHandler_WithContext(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf).With().Str("service", "api").Logger()
-	logger := slog.New(zerolog.NewSlogHandler(zl))
+	zl := zero.New(&buf).With().Str("service", "api").Logger()
+	logger := slog.New(zero.NewSlogHandler(zl))
 
 	logger.Info("request")
 
@@ -465,8 +466,8 @@ func TestSlogHandler_WithContext(t *testing.T) {
 
 func TestSlogHandler_EnabledRespectsGlobalLevel(t *testing.T) {
 	var buf bytes.Buffer
-	zl := zerolog.New(&buf).Level(zerolog.DebugLevel)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf).Level(zero.DebugLevel)
+	handler := zero.NewSlogHandler(zl)
 
 	// Logger level is debug, so info should be enabled
 	if !handler.Enabled(nil, slog.LevelInfo) {
@@ -474,8 +475,8 @@ func TestSlogHandler_EnabledRespectsGlobalLevel(t *testing.T) {
 	}
 
 	// Set global level to error
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
-	defer zerolog.SetGlobalLevel(zerolog.TraceLevel)
+	zero.SetGlobalLevel(zero.ErrorLevel)
+	defer zero.SetGlobalLevel(zero.TraceLevel)
 
 	// Now info should be disabled even though logger level allows it
 	if handler.Enabled(nil, slog.LevelInfo) {
@@ -488,8 +489,8 @@ func TestSlogHandler_EnabledRespectsGlobalLevel(t *testing.T) {
 }
 
 func TestSlogHandler_EnabledNilWriter(t *testing.T) {
-	zl := zerolog.Nop()
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.Nop()
+	handler := zero.NewSlogHandler(zl)
 
 	if handler.Enabled(nil, slog.LevelError) {
 		t.Error("expected disabled for nop logger")
@@ -502,12 +503,12 @@ func TestSlogHandler_HandlePropagatesContext(t *testing.T) {
 	ctx := context.WithValue(context.Background(), ctxKey{}, "test-value")
 
 	var gotCtx context.Context
-	hook := zerolog.HookFunc(func(e *zerolog.Event, level zerolog.Level, msg string) {
+	hook := zero.HookFunc(func(e *zero.Event, level zero.Level, msg string) {
 		gotCtx = e.GetCtx()
 	})
 
-	zl := zerolog.New(&buf).Hook(hook)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf).Hook(hook)
+	handler := zero.NewSlogHandler(zl)
 
 	record := slog.NewRecord(time.Now(), slog.LevelInfo, "test", 0)
 	_ = handler.Handle(ctx, record)
@@ -523,8 +524,8 @@ func TestSlogHandler_HandlePropagatesContext(t *testing.T) {
 func TestSlogHandler_NoDuplicateTimestamp(t *testing.T) {
 	var buf bytes.Buffer
 	// Create logger with Timestamp() hook - this adds "time" automatically
-	zl := zerolog.New(&buf).With().Timestamp().Logger()
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf).With().Timestamp().Logger()
+	handler := zero.NewSlogHandler(zl)
 
 	record := slog.NewRecord(time.Now(), slog.LevelInfo, "test", 0)
 	_ = handler.Handle(context.Background(), record)
@@ -545,15 +546,146 @@ func TestSlogHandler_NoDuplicateTimestamp(t *testing.T) {
 func TestSlogHandler_TimestampWithoutHook(t *testing.T) {
 	var buf bytes.Buffer
 	// Logger without Timestamp() hook - Handle should add the timestamp
-	zl := zerolog.New(&buf)
-	handler := zerolog.NewSlogHandler(zl)
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
 
 	ts := time.Date(2024, 6, 15, 12, 0, 0, 0, time.UTC)
 	record := slog.NewRecord(ts, slog.LevelInfo, "test", 0)
 	_ = handler.Handle(context.Background(), record)
 
 	m := decodeJSON(t, &buf)
-	if m[zerolog.TimestampFieldName] == nil {
+	if m[zero.TimestampFieldName] == nil {
 		t.Error("expected timestamp field when logger has no timestamp hook")
+	}
+}
+
+func TestSlogHandler_AttrKinds(t *testing.T) {
+	var buf bytes.Buffer
+	logger := newSlogLogger(&buf)
+
+	logger.Info("msg",
+		slog.Uint64("u", 42),
+		slog.Float64("f", 1.5),
+		slog.Bool("b", true),
+		slog.Duration("d", time.Second),
+		slog.Time("tm", time.Unix(0, 0).UTC()),
+		slog.Any("err", errors.New("boom")),
+		slog.Any("dur", 2*time.Second),
+		slog.Any("tm2", time.Unix(1, 0).UTC()),
+		slog.Any("raw", []byte("bb")),
+		slog.Any("obj", struct{ A string }{"x"}),
+		slog.String("", "empty-key"),
+		slog.Group("g"),
+	)
+
+	m := decodeJSON(t, &buf)
+	wants := map[string]interface{}{
+		"u":         float64(42),
+		"f":         1.5,
+		"b":         true,
+		"d":         float64(1000),
+		"tm":        "1970-01-01T00:00:00Z",
+		"err":       "boom",
+		"dur":       float64(2000),
+		"tm2":       "1970-01-01T00:00:01Z",
+		"raw":       "bb",
+		"obj":       map[string]interface{}{"A": "x"},
+		"empty-key": "empty-key",
+	}
+	for k, want := range wants {
+		if k == "empty-key" {
+			if _, ok := m[k]; ok {
+				t.Errorf("empty key should be skipped, got %v", m[k])
+			}
+			continue
+		}
+		got, ok := m[k]
+		if !ok {
+			t.Errorf("missing field %q in %v", k, m)
+			continue
+		}
+		if fmt.Sprintf("%v", got) != fmt.Sprintf("%v", want) {
+			t.Errorf("field %q = %v, want %v", k, got, want)
+		}
+	}
+}
+
+func TestSlogHandler_HandleDisabledLogger(t *testing.T) {
+	var buf bytes.Buffer
+	zl := zero.New(&buf).Level(zero.ErrorLevel)
+	h := zero.NewSlogHandler(zl)
+	logger := slog.New(h)
+
+	// The info record is filtered by the logger level: Handle is a no-op.
+	logger.Info("filtered")
+	if buf.Len() != 0 {
+		t.Errorf("expected no output, got %q", buf.String())
+	}
+
+	// Enabled reports false for levels below the logger level.
+	if h.Enabled(context.Background(), slog.LevelInfo) {
+		t.Error("Enabled(Info) should be false for an ErrorLevel logger")
+	}
+	if !h.Enabled(context.Background(), slog.LevelError) {
+		t.Error("Enabled(Error) should be true for an ErrorLevel logger")
+	}
+}
+
+func TestSlogHandler_CloneWithAttrs(t *testing.T) {
+	var buf bytes.Buffer
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl)
+
+	// WithGroup clones a handler that already carries attrs, exercising
+	// the attrs-copy path of clone.
+	child := handler.WithAttrs([]slog.Attr{slog.String("a", "1")}).WithGroup("g")
+	logger := slog.New(child)
+
+	logger.Info("msg", "b", "2")
+
+	m := decodeJSON(t, &buf)
+	if m["g.a"] != "1" || m["g.b"] != "2" {
+		t.Errorf("unexpected output %v", m)
+	}
+}
+
+func TestSlogHandler_GroupWithEmptyKey(t *testing.T) {
+	var buf bytes.Buffer
+	zl := zero.New(&buf)
+	handler := zero.NewSlogHandler(zl).WithGroup("g")
+	logger := slog.New(handler)
+
+	// A group attr with an empty key inside an existing group joins the
+	// prefix with the empty key.
+	logger.Info("msg", slog.Group("", slog.String("inner", "v")))
+
+	m := decodeJSON(t, &buf)
+	if m["g.inner"] != "v" {
+		t.Errorf("expected g.inner=v, got %v", m)
+	}
+}
+
+func TestSlogHandler_EnabledZeroLogger(t *testing.T) {
+	// A zero-value Logger has no writer: Enabled must report false.
+	var zl zero.Logger
+	h := zero.NewSlogHandler(zl)
+	if h.Enabled(context.Background(), slog.LevelError) {
+		t.Error("Enabled should be false for a logger without a writer")
+	}
+}
+
+func TestSlogHandler_HandleDirectDisabled(t *testing.T) {
+	// Calling Handle directly (bypassing slog's Enabled check) with a
+	// record below the logger level is a no-op.
+	var buf bytes.Buffer
+	zl := zero.New(&buf).Level(zero.ErrorLevel)
+	h := zero.NewSlogHandler(zl)
+
+	rec := slog.NewRecord(time.Now(), slog.LevelInfo, "filtered", 0)
+	if err := h.Handle(context.Background(), rec); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("expected no output, got %q", buf.String())
 	}
 }

@@ -1,4 +1,4 @@
-package zerolog
+package zero
 
 import (
 	"context"

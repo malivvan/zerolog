@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 func TestDecodeInteger(t *testing.T) {
@@ -485,5 +485,56 @@ func TestDecodeSimpleFloat(t *testing.T) {
 				t.Errorf("decodeSimpleFloat(%q) = %q, want %q", tt.input, string(got), tt.want)
 			}
 		})
+	}
+}
+
+// TestDecodeMalformedInputs feeds truncated or invalid CBOR to the decoder.
+// The decoder panics on malformed input; each case must panic.
+func TestDecodeMalformedInputs(t *testing.T) {
+	cases := map[string][]byte{
+		"truncated array element":      {0x81},                         // array(1) with no element byte
+		"int with invalid additional":  {0xa1, 0x1c},                   // map(1) with key minor 28
+		"tag 45 with non-string data":  {0xd9, 0x00, 0x2d, 0x01},       // network addr tag, uint data
+		"tag 45 with wrong length":     {0xd9, 0x00, 0x2d, 0x61, 'x'},  // network addr tag, 1-byte string
+		"tag 260 not map of 1":         {0xd9, 0x01, 0x04, 0xa2},       // network prefix tag, map(2)
+		"unsupported uint8 tag":        {0xd8, 0x2a},                   // tag(24) with value 42
+		"unsupported uint16 tag":       {0xd9, 0x00, 0x2a},             // tag(25) with value 42
+		"tag minor out of range":       {0xda, 0x00, 0x00, 0x00, 0x01}, // tag(26)
+		"timestamp with string data":   {0xc1, 0x61, 'a'},              // tag(1) with text data
+		"float16":                      {0xf9, 0x00, 0x00},             // half precision float
+		"embedded cbor with uint data": {0xd8, 0x1e, 0x01},             // embedded CBOR tag, uint data
+		"indefinite string bad chunk":  {0x9f, 0x7f, 0x18, 0xff},       // text string(inf) with uint chunk
+		"truncated timestamp tag":      {0xc1},                         // tag(1) with no data byte
+		"truncated embedded json tag":  {0xd9, 0x00, 0x1d},             // embedded JSON tag, no data
+		"float16 timestamp":            {0xc1, 0xf9, 0x00, 0x00},       // timestamp as float16
+		"invalid float minor":          {0xc1, 0xfc},                   // timestamp as simple(28)
+	}
+	for name, in := range cases {
+		name, in := name, in
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r == nil {
+					t.Errorf("expected panic for malformed CBOR %x", in)
+				}
+			}()
+			DecodeObjectToStr(in)
+		})
+	}
+}
+
+func TestDecodeIndefiniteMapBreak(t *testing.T) {
+	// A break byte terminates an indefinite map at both key and value
+	// positions.
+	tests := []struct {
+		in   []byte
+		want string
+	}{
+		{[]byte{0xbf, 0xff}, "{}\n"},
+		{[]byte{0xbf, 0x61, 'a', 0x61, 'x', 0xff}, `{"a":"x"}` + "\n"},
+	}
+	for _, tt := range tests {
+		if got := DecodeIfBinaryToString(tt.in); got != tt.want {
+			t.Errorf("DecodeIfBinaryToString(%x) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 var encodeStringTests = []struct {

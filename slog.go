@@ -1,4 +1,4 @@
-package zerolog
+package zero
 
 import (
 	"context"
@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// SlogHandler implements the slog.Handler interface using a zerolog.Logger
+// SlogHandler implements the slog.Handler interface using a zero.Logger
 // as the underlying log backend. This allows code that uses the standard
-// library's slog package to route log output through zerolog.
+// library's slog package to route log output through zero.
 type SlogHandler struct {
 	logger Logger
 	prefix string // group prefix for nested groups
@@ -16,8 +16,8 @@ type SlogHandler struct {
 }
 
 // NewSlogHandler creates a new slog.Handler that writes log records to the
-// given zerolog.Logger. The handler maps slog levels to zerolog levels and
-// converts slog attributes to zerolog fields.
+// given zero.Logger. The handler maps slog levels to zero levels and
+// converts slog attributes to zero fields.
 func NewSlogHandler(logger Logger) *SlogHandler {
 	return &SlogHandler{logger: logger}
 }
@@ -35,8 +35,8 @@ func (h *SlogHandler) Enabled(_ context.Context, level slog.Level) bool {
 	return zl >= h.logger.level
 }
 
-// Handle handles the Record. It converts the slog.Record into a zerolog event
-// and writes it using the underlying zerolog.Logger.
+// Handle handles the Record. It converts the slog.Record into a zero event
+// and writes it using the underlying zero.Logger.
 func (h *SlogHandler) Handle(ctx context.Context, record slog.Record) error {
 	zlevel := slogToZerologLevel(record.Level)
 	event := h.logger.WithLevel(zlevel)
@@ -44,7 +44,7 @@ func (h *SlogHandler) Handle(ctx context.Context, record slog.Record) error {
 		return nil
 	}
 
-	// Propagate slog context to the zerolog event so that hooks
+	// Propagate slog context to the zero event so that hooks
 	// relying on Event.GetCtx() (e.g. tracing) can access it.
 	if ctx != nil {
 		event = event.Ctx(ctx)
@@ -121,10 +121,10 @@ func (h *SlogHandler) clone() *SlogHandler {
 	return h2
 }
 
-// slogToZerologLevel maps slog levels to zerolog levels.
+// slogToZerologLevel maps slog levels to zero levels.
 //
 // slog levels:  Debug=-4, Info=0, Warn=4, Error=8
-// zerolog levels: Trace=-1, Debug=0, Info=1, Warn=2, Error=3, Fatal=4, Panic=5
+// zero levels: Trace=-1, Debug=0, Info=1, Warn=2, Error=3, Fatal=4, Panic=5
 func slogToZerologLevel(level slog.Level) Level {
 	switch {
 	case level < slog.LevelDebug:
@@ -140,8 +140,8 @@ func slogToZerologLevel(level slog.Level) Level {
 	}
 }
 
-// zerologToSlogLevel maps zerolog levels to slog levels.
-func zerologToSlogLevel(level Level) slog.Level {
+// zeroToSlogLevel maps zero levels to slog levels.
+func zeroToSlogLevel(level Level) slog.Level {
 	switch level {
 	case TraceLevel:
 		return slog.LevelDebug - 4
@@ -174,7 +174,7 @@ func joinPrefix(prefix, key string) string {
 	return prefix + "." + key
 }
 
-// appendSlogAttr appends a single slog.Attr to the zerolog event, handling
+// appendSlogAttr appends a single slog.Attr to the zero event, handling
 // type-specific encoding to avoid reflection where possible.
 func appendSlogAttr(event *Event, attr slog.Attr, prefix string) *Event {
 	if event == nil {

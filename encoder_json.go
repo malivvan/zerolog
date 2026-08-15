@@ -1,10 +1,10 @@
-package zerolog
+package zero
 
 // encoder_json.go file contains bindings to generate
 // JSON encoded byte stream.
 
 import (
-	"github.com/malivvan/zerolog/internal/json"
+	"github.com/malivvan/zero/internal/json"
 )
 
 var (

@@ -5,7 +5,7 @@ import (
 )
 
 const (
-	// Import from zerolog/global.go
+	// Import from zero/global.go
 	timeFormatUnix       = ""
 	timeFormatUnixMs     = "UNIXMS"
 	timeFormatUnixMicro  = "UNIXMICRO"

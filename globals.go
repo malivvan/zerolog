@@ -1,8 +1,9 @@
-package zerolog
+package zero
 
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -129,7 +130,7 @@ var (
 	// Deprecated: use DurationFieldFormat with DurationFormatInt instead.
 	DurationFieldInteger = false
 
-	// ErrorHandler is called whenever zerolog fails to write an event on its
+	// ErrorHandler is called whenever zero fails to write an event on its
 	// output. If not set, an error is printed on the stderr. This handler must
 	// be thread safe and non-blocking.
 	ErrorHandler func(err error)
@@ -142,7 +143,7 @@ var (
 	// with the context.
 	DefaultContextLogger *Logger
 
-	// LevelColors are used by ConsoleWriter's consoleDefaultFormatLevel to color
+	// LevelColors are used by TerminalWriter's terminalDefaultFormatLevel to color
 	// log levels.
 	LevelColors = map[Level]int{
 		TraceLevel: colorBlue,
@@ -154,7 +155,7 @@ var (
 		PanicLevel: colorRed,
 	}
 
-	// FormattedLevels are used by ConsoleWriter's consoleDefaultFormatLevel
+	// FormattedLevels are used by TerminalWriter's terminalDefaultFormatLevel
 	// for a short level name.
 	FormattedLevels = map[Level]string{
 		TraceLevel: "TRC",
@@ -205,4 +206,30 @@ func DisableSampling(v bool) {
 
 func samplingDisabled() bool {
 	return atomic.LoadInt32(disableSampling) == 1
+}
+
+// AsLogObjectMarshalers converts a slice of T (implementing
+// LogObjectMarshaler) into a slice of LogObjectMarshaler.
+func AsLogObjectMarshalers[T LogObjectMarshaler](objs []T) []LogObjectMarshaler {
+	if objs == nil {
+		return nil
+	}
+	s := make([]LogObjectMarshaler, len(objs))
+	for i, v := range objs {
+		s[i] = v
+	}
+	return s
+}
+
+// AsStringers converts a slice of T (implementing fmt.Stringer) into a
+// slice of fmt.Stringer.
+func AsStringers[T fmt.Stringer](objs []T) []fmt.Stringer {
+	if objs == nil {
+		return nil
+	}
+	s := make([]fmt.Stringer, len(objs))
+	for i, v := range objs {
+		s[i] = v
+	}
+	return s
 }

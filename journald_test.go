@@ -1,0 +1,258 @@
+//go:build linux
+// +build linux
+
+package zero
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/coreos/go-systemd/v22/journal"
+)
+
+func TestSanitizeKey(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"test", "TEST"},
+		{"Test", "TEST"},
+		{"test-key", "TEST_KEY"},
+		{"Test.Key", "TEST_KEY"},
+		{"test_key123", "TEST_KEY123"},
+		{"invalid@key!", "INVALID_KEY_"},
+		{"a1B2_c3D4", "A1B2_C3D4"},
+		{"_", "X_"},
+		{"", "X"},
+		{"123", "X123"},
+		{"a-b.c_d", "A_B_C_D"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			result := sanitizeKey(tt.input)
+			if result != tt.expected {
+				t.Errorf("sanitizeKey(%q) = %q; want %q", tt.input, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestWriteReturnsNoOfWrittenBytes(t *testing.T) {
+	mock := &mockSend{}
+	oldSend := SendFunc
+	SendFunc = mock.send
+	defer func() { SendFunc = oldSend }()
+
+	input := []byte(`{"level":"info","time":1570912626,"message":"Starting..."}`)
+	wr := NewJournalDWriter()
+	want := len(input)
+	got, err := wr.Write(input)
+
+	if err != nil {
+		t.Errorf("Unexpected error %v", err)
+	}
+
+	if want != got {
+		t.Errorf("Expected %d bytes to be written got %d", want, got)
+	}
+}
+
+func TestMultiWrite(t *testing.T) {
+	var (
+		w1 = new(bytes.Buffer)
+		w2 = new(bytes.Buffer)
+		w3 = NewJournalDWriter()
+	)
+
+	ErrorHandler = func(err error) {
+		if err == io.ErrShortWrite {
+			t.Errorf("Unexpected ShortWriteError")
+			t.FailNow()
+		}
+	}
+
+	log := New(io.MultiWriter(w1, w2, w3)).With().Logger()
+
+	for i := 0; i < 10; i++ {
+		log.Info().Msg("Tick!")
+	}
+}
+
+func TestWriteWithVariousTypes(t *testing.T) {
+	mock := &mockSend{}
+	oldSend := SendFunc
+	SendFunc = mock.send
+	defer func() { SendFunc = oldSend }()
+
+	wr := NewJournalDWriter()
+	log := New(wr)
+
+	// This should cover the default case in the switch for value types
+	log.Info().Bool("flag", true).Str("foo", "bar").Uint64("small", 123).Float64("float", 3.14).Uint64("big", 1152921504606846976).Interface("data", map[string]int{"a": 1}).Msg("Test various types")
+
+	// Verify the call
+	if len(mock.calls) != 1 {
+		t.Fatalf("Expected 1 call, got %d", len(mock.calls))
+	}
+
+	call := mock.calls[0]
+
+	// Check that flag is sanitized to FLAG and value is "true"
+	if call.args["FLAG"] != "true" {
+		t.Errorf("Expected FLAG=true, got %s", call.args["FLAG"])
+	}
+
+	// Check that data is marshaled (should be a JSON string)
+	expectedData := `{"a":1}`
+	if call.args["DATA"] != expectedData {
+		t.Errorf("Expected DATA=%q, got %q", expectedData, call.args["DATA"])
+	}
+}
+
+func TestWriteWithAllLevels(t *testing.T) {
+	wr := NewJournalDWriter()
+
+	// Save original FatalExitFunc
+	oldFatalExitFunc := FatalExitFunc
+	defer func() { FatalExitFunc = oldFatalExitFunc }()
+
+	// Set FatalExitFunc to prevent actual exit
+	FatalExitFunc = func() {}
+
+	log := New(wr)
+
+	// Test all zero levels to cover levelToJPrio switch cases
+	log.Trace().Msg("Trace level")
+	log.Debug().Msg("Debug level")
+	log.Info().Msg("Info level")
+	log.Warn().Msg("Warn level")
+	log.Error().Msg("Error level")
+	log.Log().Msg("No level")
+
+	// For Fatal, it will call FatalExitFunc instead of exiting
+	log.Fatal().Msg("Fatal level")
+
+	// For Panic, use recover to catch the panic, do last because it will stop of this test execution
+	defer func() {
+		if r := recover(); r == nil {
+			t.Error("Expected panic from Panic level")
+		}
+	}()
+	log.Panic().Msg("Panic level")
+
+}
+
+func TestWriteOutputs(t *testing.T) {
+	mock := &mockSend{}
+	oldSend := SendFunc
+	SendFunc = mock.send
+	defer func() { SendFunc = oldSend }()
+
+	wr := NewJournalDWriter()
+	log := New(wr)
+
+	// Log a message with various fields
+	log.Info().Str("test-key", "value").Int("number", 42).Msg("Test message")
+
+	// Check that SendFunc was called
+	if len(mock.calls) != 1 {
+		t.Fatalf("Expected 1 call to SendFunc, got %d", len(mock.calls))
+	}
+
+	call := mock.calls[0]
+
+	// Check message
+	if call.msg != "Test message" {
+		t.Errorf("Expected msg 'Test message', got %q", call.msg)
+	}
+
+	// Check priority
+	if call.prio != journal.PriInfo {
+		t.Errorf("Expected prio %d (PriInfo), got %d", journal.PriInfo, call.prio)
+	}
+
+	// Check args
+	expectedArgs := map[string]string{
+		"TEST_KEY": "value",
+		"NUMBER":   "42",
+		"JSON":     `{"level":"info","test-key":"value","number":42,"message":"Test message"}` + "\n",
+	}
+
+	for k, v := range expectedArgs {
+		if call.args[k] != v {
+			t.Errorf("Expected args[%q] = %q, got %q", k, v, call.args[k])
+		}
+	}
+
+	// Check that LEVEL is not in args (since it's skipped)
+	if _, ok := call.args["LEVEL"]; ok {
+		t.Error("LEVEL should not be in args")
+	}
+}
+
+func TestWriteWithMarshalError(t *testing.T) {
+	mock := &mockSend{}
+	oldSend := SendFunc
+	SendFunc = mock.send
+	defer func() { SendFunc = oldSend }()
+
+	// Save original marshal func
+	originalMarshal := InterfaceMarshalFunc
+	defer func() { InterfaceMarshalFunc = originalMarshal }()
+
+	// Set marshal func to fail
+	InterfaceMarshalFunc = func(v interface{}) ([]byte, error) {
+		return nil, fmt.Errorf("fake error")
+	}
+
+	wr := NewJournalDWriter()
+	log := New(wr)
+
+	// This should trigger the error handling in the default case
+	log.Info().Interface("data", map[string]int{"a": 1}).Msg("Test with error")
+
+	// Verify the call
+	if len(mock.calls) != 1 {
+		t.Fatalf("Expected 1 call, got %d", len(mock.calls))
+	}
+
+	call := mock.calls[0]
+
+	// Check that data has the error message
+	got := call.args["DATA"]
+	want := "error: fake error"
+	if !strings.Contains(got, want) {
+		t.Errorf("Expected DATA to contain %q, got %q", want, got)
+	}
+}
+
+type mockSend struct {
+	calls []struct {
+		msg  string
+		prio journal.Priority
+		args map[string]string
+	}
+}
+
+func (m *mockSend) send(msg string, prio journal.Priority, args map[string]string) error {
+	m.calls = append(m.calls, struct {
+		msg  string
+		prio journal.Priority
+		args map[string]string
+	}{msg, prio, args})
+	return nil
+}
+
+func TestLevelToJPrioNoLevel(t *testing.T) {
+	// An unparsable level string parses to NoLevel, mapping to PriNotice.
+	if got := levelToJPrio(""); got != journal.PriNotice {
+		t.Errorf("levelToJPrio(\"\") = %v, want %v", got, journal.PriNotice)
+	}
+	if got := levelToJPrio("bogus"); got != journal.PriNotice {
+		t.Errorf("levelToJPrio(bogus) = %v, want %v", got, journal.PriNotice)
+	}
+}

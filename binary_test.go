@@ -1,16 +1,18 @@
-package zerolog
+package zero
 
 import (
 	"bytes"
 	"errors"
 	"fmt"
 	"net"
+	"testing"
 
 	stdlog "log"
+	"strings"
 	"time"
 )
 
-func ExampleLogger_With() {
+func TestLogger_With(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder()).
 		With().
@@ -18,23 +20,25 @@ func ExampleLogger_With() {
 		Logger()
 
 	log.Info().Msg("hello world")
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"info","foo":"bar","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 
-	// Output: {"level":"info","foo":"bar","message":"hello world"}
 }
 
-func ExampleLogger_Level() {
+func TestLogger_Level(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder()).Level(WarnLevel)
 
 	log.Info().Msg("filtered out message")
 	log.Error().Msg("kept message")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"error","message":"kept message"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"error","message":"kept message"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Sample() {
+func TestLogger_Sample(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder()).Sample(&BasicSampler{N: 2})
 
@@ -43,9 +47,10 @@ func ExampleLogger_Sample() {
 	log.Info().Msg("message 3")
 	log.Info().Msg("message 4")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"info","message":"message 1"}
-	// {"level":"info","message":"message 3"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"info","message":"message 1"}
+{"level":"info","message":"message 3"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
 type LevelNameHook1 struct{}
@@ -64,7 +69,7 @@ func (h MessageHook) Run(e *Event, l Level, msg string) {
 	e.Str("the_message", msg)
 }
 
-func ExampleLogger_Hook() {
+func TestLogger_Hook(t *testing.T) {
 	var levelNameHook LevelNameHook1
 	var messageHook MessageHook = "The message"
 
@@ -73,31 +78,34 @@ func ExampleLogger_Hook() {
 
 	log.Info().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"info","level_name":"info","the_message":"hello world","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"info","level_name":"info","the_message":"hello world","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Print() {
+func TestLogger_Print(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Print("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"debug","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"debug","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Printf() {
+func TestLogger_Printf(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.Printf("hello %s", "world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"debug","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"debug","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Trace() {
+func TestLogger_Trace(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -106,11 +114,12 @@ func ExampleLogger_Trace() {
 		Int("n", 123).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"trace","foo":"bar","n":123,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"trace","foo":"bar","n":123,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Debug() {
+func TestLogger_Debug(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -119,11 +128,12 @@ func ExampleLogger_Debug() {
 		Int("n", 123).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"debug","foo":"bar","n":123,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"debug","foo":"bar","n":123,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Info() {
+func TestLogger_Info(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -132,11 +142,12 @@ func ExampleLogger_Info() {
 		Int("n", 123).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"info","foo":"bar","n":123,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"info","foo":"bar","n":123,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Warn() {
+func TestLogger_Warn(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -144,11 +155,12 @@ func ExampleLogger_Warn() {
 		Str("foo", "bar").
 		Msg("a warning message")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"warn","foo":"bar","message":"a warning message"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"warn","foo":"bar","message":"a warning message"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Error() {
+func TestLogger_Error(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -156,37 +168,46 @@ func ExampleLogger_Error() {
 		Err(errors.New("some error")).
 		Msg("error doing something")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"error","error":"some error","message":"error doing something"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"error","error":"some error","message":"error doing something"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_WithLevel() {
+func TestLogger_WithLevel(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
 	log.WithLevel(InfoLevel).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"level":"info","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"level":"info","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Write() {
+func TestLogger_Write(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar").
 		Logger()
 
+	oldFlags := stdlog.Flags()
+	oldOutput := stdlog.Writer()
+	defer func() {
+		stdlog.SetFlags(oldFlags)
+		stdlog.SetOutput(oldOutput)
+	}()
 	stdlog.SetFlags(0)
 	stdlog.SetOutput(log)
 
 	stdlog.Print("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleLogger_Log() {
+func TestLogger_Log(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -195,11 +216,12 @@ func ExampleLogger_Log() {
 		Str("bar", "baz").
 		Msg("")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","bar":"baz"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","bar":"baz"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Dict() {
+func TestEvent_Dict(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -212,8 +234,9 @@ func ExampleEvent_Dict() {
 	).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","dict":{"bar":"baz","n":1},"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","dict":{"bar":"baz","n":1},"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
 type User struct {
@@ -237,7 +260,7 @@ func (uu Users) MarshalZerologArray(a *Array) {
 	}
 }
 
-func ExampleEvent_Array() {
+func TestEvent_Array(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -250,11 +273,12 @@ func ExampleEvent_Array() {
 	).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","array":["baz",1],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","array":["baz",1],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Array_object() {
+func TestEvent_Array_object(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -269,11 +293,12 @@ func ExampleEvent_Array_object() {
 		Array("users", u).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","users":[{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},{"name":"Bob","age":55,"created":"0001-01-01T00:00:00Z"}],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","users":[{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},{"name":"Bob","age":55,"created":"0001-01-01T00:00:00Z"}],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Object() {
+func TestEvent_ObjectCbor(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -285,11 +310,12 @@ func ExampleEvent_Object() {
 		Object("user", u).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","user":{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","user":{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Objects() {
+func TestContext_Objects(t *testing.T) {
 	// In go, arrays are type invariant so even if you have a variable u of type []User array and User implements
 	// the LogObjectMarshaler interface, you cannot pass that to func that takes an []LogObjectMarshaler array in the
 	// Objects call. In 1.24+ it allows passing the variadic covariant slice (e.g. u...) but the unit test needs to
@@ -304,11 +330,12 @@ func ExampleContext_Objects() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","users":[{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},{"name":"Bob","age":55,"created":"0001-01-01T00:00:00Z"}],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","users":[{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},{"name":"Bob","age":55,"created":"0001-01-01T00:00:00Z"}],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_EmbedObject() {
+func TestEvent_EmbedObject(t *testing.T) {
 	price := Price{val: 6449, prec: 2, unit: "$"}
 
 	dst := bytes.Buffer{}
@@ -319,11 +346,12 @@ func ExampleEvent_EmbedObject() {
 		EmbedObject(price).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","price":"$64.49","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","price":"$64.49","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Interface() {
+func TestEvent_Interface(t *testing.T) {
 	dst := bytes.Buffer{}
 	log := New(&dst).Encoder(NewCBOREncoder())
 
@@ -338,11 +366,12 @@ func ExampleEvent_Interface() {
 		Interface("obj", obj).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","obj":{"name":"john"},"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","obj":{"name":"john"},"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Dur() {
+func TestEvent_Dur(t *testing.T) {
 	d := time.Duration(10 * time.Second)
 
 	dst := bytes.Buffer{}
@@ -353,11 +382,12 @@ func ExampleEvent_Dur() {
 		Dur("dur", d).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","dur":10000,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","dur":10000,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Durs() {
+func TestEvent_Durs(t *testing.T) {
 	d := []time.Duration{
 		time.Duration(10 * time.Second),
 		time.Duration(20 * time.Second),
@@ -371,11 +401,12 @@ func ExampleEvent_Durs() {
 		Durs("durs", d).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","durs":[10000,20000],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","durs":[10000,20000],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Fields_map() {
+func TestEvent_Fields_map(t *testing.T) {
 	fields := map[string]interface{}{
 		"bar": "baz",
 		"n":   1,
@@ -389,11 +420,12 @@ func ExampleEvent_Fields_map() {
 		Fields(fields).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","bar":"baz","n":1,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","bar":"baz","n":1,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleEvent_Fields_slice() {
+func TestEvent_Fields_slice(t *testing.T) {
 	fields := []interface{}{
 		"bar", "baz",
 		"n", 1,
@@ -407,11 +439,12 @@ func ExampleEvent_Fields_slice() {
 		Fields(fields).
 		Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","bar":"baz","n":1,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","bar":"baz","n":1,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Dict() {
+func TestContext_Dict(t *testing.T) {
 	dst := bytes.Buffer{}
 	ctx := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar")
@@ -423,11 +456,12 @@ func ExampleContext_Dict() {
 
 	logger.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","dict":{"bar":"baz","n":1},"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","dict":{"bar":"baz","n":1},"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Array() {
+func TestContext_Array(t *testing.T) {
 	dst := bytes.Buffer{}
 	ctx := New(&dst).Encoder(NewCBOREncoder()).With().
 		Str("foo", "bar")
@@ -439,11 +473,12 @@ func ExampleContext_Array() {
 
 	logger.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","array":["baz",1],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","array":["baz",1],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Array_object() {
+func TestContext_Array_object(t *testing.T) {
 	// Users implements LogArrayMarshaler
 	u := Users{
 		User{"John", 35, time.Time{}},
@@ -458,8 +493,9 @@ func ExampleContext_Array_object() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","users":[{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},{"name":"Bob","age":55,"created":"0001-01-01T00:00:00Z"}],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","users":[{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},{"name":"Bob","age":55,"created":"0001-01-01T00:00:00Z"}],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
 type Price struct {
@@ -478,7 +514,7 @@ func (p Price) MarshalZerologObject(e *Event) {
 	e.Str("price", string(result))
 }
 
-func ExampleContext_EmbedObject() {
+func TestContext_EmbedObject(t *testing.T) {
 	price := Price{val: 6449, prec: 2, unit: "$"}
 
 	dst := bytes.Buffer{}
@@ -489,10 +525,11 @@ func ExampleContext_EmbedObject() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","price":"$64.49","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","price":"$64.49","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
-func ExampleContext_Object() {
+func TestContext_Object(t *testing.T) {
 	// User implements LogObjectMarshaler
 	u := User{"John", 35, time.Time{}}
 
@@ -504,11 +541,12 @@ func ExampleContext_Object() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","user":{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","user":{"name":"John","age":35,"created":"0001-01-01T00:00:00Z"},"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Interface() {
+func TestContext_Interface(t *testing.T) {
 	obj := struct {
 		Name string `json:"name"`
 	}{
@@ -523,11 +561,12 @@ func ExampleContext_Interface() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","obj":{"name":"john"},"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","obj":{"name":"john"},"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Dur() {
+func TestContext_Dur(t *testing.T) {
 	d := time.Duration(10 * time.Second)
 
 	dst := bytes.Buffer{}
@@ -538,11 +577,12 @@ func ExampleContext_Dur() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","dur":10000,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","dur":10000,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Durs() {
+func TestContext_Durs(t *testing.T) {
 	d := []time.Duration{
 		time.Duration(10 * time.Second),
 		time.Duration(20 * time.Second),
@@ -556,11 +596,12 @@ func ExampleContext_Durs() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","durs":[10000,20000],"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","durs":[10000,20000],"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Fields_map() {
+func TestContext_Fields_map(t *testing.T) {
 	fields := map[string]interface{}{
 		"bar": "baz",
 		"n":   1,
@@ -574,11 +615,12 @@ func ExampleContext_Fields_map() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","bar":"baz","n":1,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","bar":"baz","n":1,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_Fields_slice() {
+func TestContext_Fields_slice(t *testing.T) {
 	fields := []interface{}{
 		"bar", "baz",
 		"n", 1,
@@ -592,11 +634,12 @@ func ExampleContext_Fields_slice() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","bar":"baz","n":1,"message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","bar":"baz","n":1,"message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
 
-func ExampleContext_IPAddr() {
+func TestContext_IPAddr(t *testing.T) {
 	ipV4 := net.IP{192, 168, 0, 1}
 	ipV6 := net.IP{0x20, 0x01, 0x0d, 0xb8, 0x85, 0xa3, 0x00, 0x00, 0x00, 0x00, 0x8a, 0x2e, 0x03, 0x70, 0x73, 0x34}
 
@@ -609,10 +652,11 @@ func ExampleContext_IPAddr() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","v4":"192.168.0.1","v6":"2001:db8:85a3::8a2e:370:7334","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","v4":"192.168.0.1","v6":"2001:db8:85a3::8a2e:370:7334","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
-func ExampleContext_IPPrefix() {
+func TestContext_IPPrefix(t *testing.T) {
 	pfxV4 := net.IPNet{IP: net.IP{192, 168, 0, 100}, Mask: net.CIDRMask(24, 32)}
 	pfxV6 := net.IPNet{IP: net.IP{0x20, 0x01, 0x0d, 0xb8, 0x85, 0xa3, 0x00, 0x00, 0x00, 0x00, 0x8a, 0x2e, 0x03, 0x70, 0x73, 0x00}, Mask: net.CIDRMask(64, 128)}
 
@@ -625,10 +669,11 @@ func ExampleContext_IPPrefix() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","v4":"192.168.0.100/24","v6":"2001:db8:85a3::8a2e:370:7300/64","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","v4":"192.168.0.100/24","v6":"2001:db8:85a3::8a2e:370:7300/64","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }
-func ExampleContext_MACAddr() {
+func TestContext_MACAddr(t *testing.T) {
 	mac := net.HardwareAddr{0x12, 0x34, 0x56, 0x78, 0x90, 0xab}
 
 	dst := bytes.Buffer{}
@@ -639,6 +684,7 @@ func ExampleContext_MACAddr() {
 
 	log.Log().Msg("hello world")
 
-	fmt.Println(decodeIfBinaryToString(dst.Bytes()))
-	// Output: {"foo":"bar","mac":"12:34:56:78:90:ab","message":"hello world"}
+	if got, want := strings.TrimRight(decodeIfBinaryToString(dst.Bytes()), "\n"), `{"foo":"bar","mac":"12:34:56:78:90:ab","message":"hello world"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 }

@@ -1,554 +1,106 @@
-package zerolog
+package zero
 
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
-	"io"
-	"os"
-	"path/filepath"
-	"sort"
-	"strconv"
-	"strings"
-	"sync"
-	"time"
-
-	"github.com/mattn/go-colorable"
+	"errors"
 )
 
-const (
-	colorBlack = iota + 30
-	colorRed
-	colorGreen
-	colorYellow
-	colorBlue
-	colorMagenta
-	colorCyan
-	colorWhite
+// ErrConsoleUnavailable is returned by ConsoleWriter on platforms
+// without a JavaScript console (i.e. not js/wasm) or when the console
+// global is missing.
+var ErrConsoleUnavailable = errors.New("zero: JavaScript console unavailable")
 
-	colorBold     = 1
-	colorDarkGray = 90
+// ConsoleWriter writes log events to the JavaScript console using
+// console.debug, console.info, console.warn and console.error according
+// to the event level. It is meant for js/wasm environments
+// (GOOS=js GOARCH=wasm), where stdout/stderr are not available: the
+// output goes exclusively through the console API.
+//
+// The writer implements both io.Writer and LevelWriter: when used with
+// New, each event is routed to the console method matching its level.
+// When used as a plain io.Writer, the level is extracted from the JSON
+// (or CBOR) payload; lines that cannot be parsed are logged with
+// console.log.
+//
+// On non-js platforms every write returns ErrConsoleUnavailable.
+type ConsoleWriter struct{}
 
-	unknownLevel = "???"
-)
-
-var (
-	consoleBufPool = sync.Pool{
-		New: func() interface{} {
-			return bytes.NewBuffer(make([]byte, 0, 100))
-		},
-	}
-)
-
-const (
-	consoleDefaultTimeFormat = "2006-01-02 15:04:05.000"
-)
-
-// Formatter transforms the input into a formatted string.
-type Formatter func(interface{}) string
-
-// FormatterByFieldName transforms the input into a formatted string,
-// being able to differentiate formatting based on field name.
-type FormatterByFieldName func(interface{}, string) string
-
-// ConsoleWriter parses the JSON input and writes it in an
-// (optionally) colorized, human-friendly format to Out.
-type ConsoleWriter struct {
-	// Out is the output destination.
-	Out io.Writer
-
-	// NoColor disables the colorized output.
-	NoColor bool
-
-	// TimeFormat specifies the format for timestamp in output.
-	TimeFormat string
-
-	// TimeLocation tells ConsoleWriter’s default FormatTimestamp
-	// how to localize the time.
-	TimeLocation *time.Location
-
-	// PartsOrder defines the order of parts in output.
-	PartsOrder []string
-
-	// PartsExclude defines parts to not display in output.
-	PartsExclude []string
-
-	// FieldsOrder defines the order of contextual fields in output.
-	FieldsOrder []string
-
-	fieldIsOrdered map[string]int
-
-	// FieldsExclude defines contextual fields to not display in output.
-	FieldsExclude []string
-
-	FormatTimestamp     Formatter
-	FormatLevel         Formatter
-	FormatCaller        Formatter
-	FormatMessage       Formatter
-	FormatFieldName     Formatter
-	FormatFieldValue    Formatter
-	FormatErrFieldName  Formatter
-	FormatErrFieldValue Formatter
-	// If this is configured it is used for "part" values and
-	// has precedence on FormatFieldValue
-	FormatPartValueByName FormatterByFieldName
-
-	FormatExtra func(map[string]interface{}, *bytes.Buffer) error
-
-	FormatPrepare func(map[string]interface{}) error
+// NewConsoleWriter creates a writer that emits log events to the
+// JavaScript console.
+func NewConsoleWriter() *ConsoleWriter {
+	return &ConsoleWriter{}
 }
 
-// NewConsoleWriter creates and initializes a new ConsoleWriter.
-func NewConsoleWriter(options ...func(w *ConsoleWriter)) ConsoleWriter {
-	w := ConsoleWriter{
-		Out:        os.Stdout,
-		TimeFormat: consoleDefaultTimeFormat,
-		PartsOrder: consoleDefaultPartsOrder(),
-	}
-
-	for _, opt := range options {
-		opt(&w)
-	}
-
-	// Fix color on Windows
-	if w.Out == os.Stdout || w.Out == os.Stderr {
-		w.Out = colorable.NewColorable(w.Out.(*os.File))
-	}
-
-	return w
+// ConsoleAvailable reports whether the JavaScript console API can be
+// used (true only on js/wasm when a console global exists).
+func ConsoleAvailable() bool {
+	return consoleAvailable()
 }
 
-// Write transforms the JSON input with formatters and appends to w.Out.
-func (w ConsoleWriter) Write(p []byte) (n int, err error) {
-	// Fix color on Windows
-	if w.Out == os.Stdout || w.Out == os.Stderr {
-		w.Out = colorable.NewColorable(w.Out.(*os.File))
-	}
-
-	if w.PartsOrder == nil {
-		w.PartsOrder = consoleDefaultPartsOrder()
-	}
-
-	var buf = consoleBufPool.Get().(*bytes.Buffer)
-	defer func() {
-		buf.Reset()
-		consoleBufPool.Put(buf)
-	}()
-
-	var evt map[string]interface{}
+// Write implements io.Writer.
+func (w ConsoleWriter) Write(p []byte) (int, error) {
+	n := len(p)
 	p = decodeIfBinaryToBytes(p)
-	d := json.NewDecoder(bytes.NewReader(p))
-	d.UseNumber()
-	err = d.Decode(&evt)
-	if err != nil {
-		return n, fmt.Errorf("cannot decode event: %s", err)
+	if err := consoleWrite(consoleMethodForLine(p), consoleLine(p)); err != nil {
+		return 0, err
 	}
-
-	if w.FormatPrepare != nil {
-		err = w.FormatPrepare(evt)
-		if err != nil {
-			return n, err
-		}
-	}
-
-	for _, p := range w.PartsOrder {
-		w.writePart(buf, evt, p)
-	}
-
-	w.writeFields(evt, buf)
-
-	if w.FormatExtra != nil {
-		err = w.FormatExtra(evt, buf)
-		if err != nil {
-			return n, err
-		}
-	}
-
-	err = buf.WriteByte('\n')
-	if err != nil {
-		return n, err
-	}
-
-	_, err = buf.WriteTo(w.Out)
-	return len(p), err
+	return n, nil
 }
 
-// Call the underlying writer's Close method if it is an io.Closer. Otherwise
-// does nothing.
-func (w ConsoleWriter) Close() error {
-	if closer, ok := w.Out.(io.Closer); ok {
-		return closer.Close()
+// WriteLevel implements LevelWriter.
+func (w ConsoleWriter) WriteLevel(l Level, p []byte) (int, error) {
+	n := len(p)
+	p = decodeIfBinaryToBytes(p)
+	if err := consoleWrite(consoleMethod(l), consoleLine(p)); err != nil {
+		return 0, err
 	}
+	return n, nil
+}
+
+// Close implements io.Closer. There is nothing to close on the console.
+func (w ConsoleWriter) Close() error {
 	return nil
 }
 
-// writeFields appends formatted key-value pairs to buf.
-func (w ConsoleWriter) writeFields(evt map[string]interface{}, buf *bytes.Buffer) {
-	var fields = make([]string, 0, len(evt))
-	for field := range evt {
-		var isExcluded bool
-		for _, excluded := range w.FieldsExclude {
-			if field == excluded {
-				isExcluded = true
-				break
-			}
-		}
-		if isExcluded {
-			continue
-		}
-		// Parts already rendered via PartsOrder (including custom part names)
-		// must not be duplicated here. PartsExclude also suppresses remaining output.
-		for _, part := range w.PartsOrder {
-			if field == part {
-				isExcluded = true
-				break
-			}
-		}
-		if !isExcluded {
-			for _, excluded := range w.PartsExclude {
-				if field == excluded {
-					isExcluded = true
-					break
-				}
-			}
-		}
-		if isExcluded {
-			continue
-		}
-
-		switch field {
-		case LevelFieldName, TimestampFieldName, MessageFieldName, CallerFieldName:
-			continue
-		}
-		fields = append(fields, field)
-	}
-
-	if len(w.FieldsOrder) > 0 {
-		w.orderFields(fields)
-	} else {
-		sort.Strings(fields)
-	}
-
-	// Write space only if something has already been written to the buffer, and if there are fields.
-	if buf.Len() > 0 && len(fields) > 0 {
-		buf.WriteByte(' ')
-	}
-
-	// Move the "error" field to the front
-	ei := sort.Search(len(fields), func(i int) bool { return fields[i] >= ErrorFieldName })
-	if ei < len(fields) && fields[ei] == ErrorFieldName {
-		fields[ei] = ""
-		fields = append([]string{ErrorFieldName}, fields...)
-		var xfields = make([]string, 0, len(fields))
-		for _, field := range fields {
-			if field == "" { // Skip empty fields
-				continue
-			}
-			xfields = append(xfields, field)
-		}
-		fields = xfields
-	}
-
-	for i, field := range fields {
-		var fn Formatter
-		var fv Formatter
-
-		if field == ErrorFieldName {
-			if w.FormatErrFieldName == nil {
-				fn = consoleDefaultFormatErrFieldName(w.NoColor)
-			} else {
-				fn = w.FormatErrFieldName
-			}
-
-			if w.FormatErrFieldValue == nil {
-				fv = consoleDefaultFormatErrFieldValue(w.NoColor)
-			} else {
-				fv = w.FormatErrFieldValue
-			}
-		} else {
-			if w.FormatFieldName == nil {
-				fn = consoleDefaultFormatFieldName(w.NoColor)
-			} else {
-				fn = w.FormatFieldName
-			}
-
-			if w.FormatFieldValue == nil {
-				fv = consoleDefaultFormatFieldValue
-			} else {
-				fv = w.FormatFieldValue
-			}
-		}
-
-		buf.WriteString(fn(field))
-
-		switch fValue := evt[field].(type) {
-		case string:
-			if needsQuote(fValue) {
-				buf.WriteString(fv(strconv.Quote(fValue)))
-			} else {
-				buf.WriteString(fv(fValue))
-			}
-		case json.Number:
-			buf.WriteString(fv(fValue))
-		default:
-			b, err := InterfaceMarshalFunc(fValue)
-			if err != nil {
-				fmt.Fprintf(buf, colorize("[error: %v]", colorRed, w.NoColor), err)
-			} else {
-				fmt.Fprint(buf, fv(b))
-			}
-		}
-
-		if i < len(fields)-1 { // Skip space for last field
-			buf.WriteByte(' ')
-		}
+// consoleMethod returns the JavaScript console method used for the
+// given level.
+func consoleMethod(l Level) string {
+	switch l {
+	case TraceLevel, DebugLevel:
+		return "debug"
+	case InfoLevel:
+		return "info"
+	case WarnLevel:
+		return "warn"
+	case ErrorLevel, FatalLevel, PanicLevel:
+		return "error"
+	default: // NoLevel, Disabled
+		return "log"
 	}
 }
 
-// writePart appends a formatted part to buf.
-func (w ConsoleWriter) writePart(buf *bytes.Buffer, evt map[string]interface{}, p string) {
-	var f Formatter
-	var fvn FormatterByFieldName
-
-	if len(w.PartsExclude) > 0 {
-		for _, exclude := range w.PartsExclude {
-			if exclude == p {
-				return
-			}
-		}
+// consoleMethodForLine extracts the level from an encoded log line and
+// returns the console method to use. Unparseable lines and lines without
+// a level use console.log.
+func consoleMethodForLine(p []byte) string {
+	var evt map[string]interface{}
+	if err := json.Unmarshal(p, &evt); err != nil {
+		return "log"
 	}
-
-	switch p {
-	case LevelFieldName:
-		if w.FormatLevel == nil {
-			f = consoleDefaultFormatLevel(w.NoColor)
-		} else {
-			f = w.FormatLevel
-		}
-	case TimestampFieldName:
-		if w.FormatTimestamp == nil {
-			f = consoleDefaultFormatTimestamp(w.TimeFormat, w.TimeLocation, w.NoColor)
-		} else {
-			f = w.FormatTimestamp
-		}
-	case MessageFieldName:
-		if w.FormatMessage == nil {
-			f = consoleDefaultFormatMessage(w.NoColor, evt[LevelFieldName])
-		} else {
-			f = w.FormatMessage
-		}
-	case CallerFieldName:
-		if w.FormatCaller == nil {
-			f = consoleDefaultFormatCaller(w.NoColor)
-		} else {
-			f = w.FormatCaller
-		}
-	default:
-		if w.FormatPartValueByName != nil {
-			fvn = w.FormatPartValueByName
-		} else if w.FormatFieldValue != nil {
-			f = w.FormatFieldValue
-		} else {
-			f = consoleDefaultFormatFieldValue
-		}
+	lvlStr, ok := evt[LevelFieldName].(string)
+	if !ok {
+		return "log"
 	}
-
-	var s string
-	if f == nil {
-		s = fvn(evt[p], p)
-	} else {
-		s = f(evt[p])
+	lvl, err := ParseLevel(lvlStr)
+	if err != nil {
+		return "log"
 	}
-
-	if len(s) > 0 {
-		if buf.Len() > 0 {
-			buf.WriteByte(' ') // Write space only if not the first part
-		}
-		buf.WriteString(s)
-	}
+	return consoleMethod(lvl)
 }
 
-// orderFields takes an array of field names and an array representing field order
-// and returns an array with any ordered fields at the beginning, in order,
-// and the remaining fields after in their original order.
-func (w ConsoleWriter) orderFields(fields []string) {
-	if w.fieldIsOrdered == nil {
-		w.fieldIsOrdered = make(map[string]int)
-		for i, fieldName := range w.FieldsOrder {
-			w.fieldIsOrdered[fieldName] = i
-		}
-	}
-	sort.Slice(fields, func(i, j int) bool {
-		ii, iOrdered := w.fieldIsOrdered[fields[i]]
-		jj, jOrdered := w.fieldIsOrdered[fields[j]]
-		if iOrdered && jOrdered {
-			return ii < jj
-		}
-		if iOrdered {
-			return true
-		}
-		if jOrdered {
-			return false
-		}
-		return fields[i] < fields[j]
-	})
-}
-
-// needsQuote returns true when the string s should be quoted in output.
-func needsQuote(s string) bool {
-	for i := range s {
-		if s[i] < 0x20 || s[i] > 0x7e || s[i] == ' ' || s[i] == '\\' || s[i] == '"' {
-			return true
-		}
-	}
-	return false
-}
-
-// colorize returns the string s wrapped in ANSI code c, unless disabled is true or c is 0.
-func colorize(s interface{}, c int, disabled bool) string {
-	e := os.Getenv("NO_COLOR")
-	if e != "" || c == 0 {
-		disabled = true
-	}
-
-	if disabled {
-		return fmt.Sprintf("%s", s)
-	}
-	return fmt.Sprintf("\x1b[%dm%v\x1b[0m", c, s)
-}
-
-// ----- DEFAULT FORMATTERS ---------------------------------------------------
-
-func consoleDefaultPartsOrder() []string {
-	return []string{
-		TimestampFieldName,
-		LevelFieldName,
-		CallerFieldName,
-		MessageFieldName,
-	}
-}
-
-func consoleDefaultFormatTimestamp(timeFormat string, location *time.Location, noColor bool) Formatter {
-	if timeFormat == "" {
-		timeFormat = consoleDefaultTimeFormat
-	}
-	if location == nil {
-		location = time.Local
-	}
-
-	return func(i interface{}) string {
-		t := "<nil>"
-		switch tt := i.(type) {
-		case string:
-			ts, err := time.ParseInLocation(TimeFieldFormat, tt, location)
-			if err != nil {
-				t = tt
-			} else {
-				t = ts.In(location).Format(timeFormat)
-			}
-		case json.Number:
-			i, err := tt.Int64()
-			if err != nil {
-				t = tt.String()
-			} else {
-				var sec, nsec int64
-
-				switch TimeFieldFormat {
-				case TimeFormatUnixNano:
-					sec, nsec = 0, i
-				case TimeFormatUnixMicro:
-					sec, nsec = 0, int64(time.Duration(i)*time.Microsecond)
-				case TimeFormatUnixMs:
-					sec, nsec = 0, int64(time.Duration(i)*time.Millisecond)
-				default:
-					sec, nsec = i, 0
-				}
-
-				ts := time.Unix(sec, nsec)
-				t = ts.In(location).Format(timeFormat)
-			}
-		}
-		return colorize(t, colorDarkGray, noColor)
-	}
-}
-
-func stripLevel(ll string) string {
-	if len(ll) == 0 {
-		return unknownLevel
-	}
-	if len(ll) > 3 {
-		ll = ll[:3]
-	}
-	return strings.ToUpper(ll)
-}
-
-func consoleDefaultFormatLevel(noColor bool) Formatter {
-	return func(i interface{}) string {
-		if ll, ok := i.(string); ok {
-			level, _ := ParseLevel(ll)
-			fl, ok := FormattedLevels[level]
-			if ok {
-				return colorize(fl, LevelColors[level], noColor)
-			}
-			return stripLevel(ll)
-		}
-		if i == nil {
-			return unknownLevel
-		}
-		return stripLevel(fmt.Sprintf("%s", i))
-	}
-}
-
-func consoleDefaultFormatCaller(noColor bool) Formatter {
-	return func(i interface{}) string {
-		var c string
-		if cc, ok := i.(string); ok {
-			c = cc
-		}
-		if len(c) > 0 {
-			if cwd, err := os.Getwd(); err == nil {
-				if rel, err := filepath.Rel(cwd, c); err == nil {
-					c = rel
-				}
-			}
-			c = colorize(c, colorBold, noColor) + colorize(" >", colorCyan, noColor)
-		}
-		return c
-	}
-}
-
-func consoleDefaultFormatMessage(noColor bool, level interface{}) Formatter {
-	return func(i interface{}) string {
-		if i == nil || i == "" {
-			return ""
-		}
-		switch level {
-		case LevelInfoValue, LevelWarnValue, LevelErrorValue, LevelFatalValue, LevelPanicValue:
-			return colorize(fmt.Sprintf("%s", i), colorBold, noColor)
-		default:
-			return fmt.Sprintf("%s", i)
-		}
-	}
-}
-
-func consoleDefaultFormatFieldName(noColor bool) Formatter {
-	return func(i interface{}) string {
-		return colorize(fmt.Sprintf("%s=", i), colorCyan, noColor)
-	}
-}
-
-func consoleDefaultFormatFieldValue(i interface{}) string {
-	return fmt.Sprintf("%s", i)
-}
-
-func consoleDefaultFormatErrFieldName(noColor bool) Formatter {
-	return func(i interface{}) string {
-		return colorize(fmt.Sprintf("%s=", i), colorCyan, noColor)
-	}
-}
-
-func consoleDefaultFormatErrFieldValue(noColor bool) Formatter {
-	return func(i interface{}) string {
-		return colorize(colorize(fmt.Sprintf("%s", i), colorBold, noColor), colorRed, noColor)
-	}
+// consoleLine strips the trailing newline added by the encoders so the
+// console method does not print an extra blank line.
+func consoleLine(p []byte) []byte {
+	return bytes.TrimRight(p, "\n")
 }

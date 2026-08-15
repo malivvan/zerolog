@@ -3,7 +3,7 @@ package json
 import (
 	"testing"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 func TestAppendString(t *testing.T) {

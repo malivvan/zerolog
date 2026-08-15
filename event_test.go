@@ -1,13 +1,18 @@
-package zerolog
+package zero
 
 import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 type nilError struct{}
@@ -446,6 +451,9 @@ func (w *badLevelWriter) Write(p []byte) (n int, err error) {
 }
 
 func TestEvent_Msg_ErrorHandlerNil(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("stderr pipe capture is not supported on js")
+	}
 	// Save original ErrorHandler and restore after test
 	originalErrorHandler := ErrorHandler
 	ErrorHandler = nil
@@ -479,7 +487,7 @@ func TestEvent_Msg_ErrorHandlerNil(t *testing.T) {
 	}
 
 	// Assert the error message was printed to stderr
-	expected := "zerolog: could not write event: write error\n"
+	expected := "zero: could not write event: write error\n"
 	if string(captured) != expected {
 		t.Errorf("Expected stderr output %q, got %q", expected, string(captured))
 	}
@@ -720,7 +728,7 @@ func TestEvent_ErrWithStackMarshalerNil(t *testing.T) {
 	// When ErrorStackMarshaler returns nil (no stack trace available for this
 	// error), Err() must still log the error value via AnErr.  Without a stack
 	// field, the output is the same as if Stack() had not been called.
-	// Regression test for https://github.com/malivvan/zerolog/issues/762:
+	// Regression test for https://github.com/malivvan/zero/issues/762:
 	// commit f6fbd33 introduced a `case nil: return e` branch that silently
 	// swallowed the error instead of falling through to AnErr.
 	want := `{"error":"test error","message":"test message"}` + "\n"
@@ -728,3 +736,379 @@ func TestEvent_ErrWithStackMarshalerNil(t *testing.T) {
 		t.Errorf("Event.Err() with nil stack marshaler = %q, want %q", got, want)
 	}
 }
+
+type loggableError struct {
+	error
+}
+
+func (l loggableError) MarshalZerologObject(e *Event) {
+	if l.error == nil {
+		return
+	}
+	e.Str("l", strings.ToUpper(l.error.Error()))
+}
+
+type nonLoggableError struct {
+	error
+	line int
+}
+
+type wrappedError struct {
+	error
+	msg string
+}
+
+func (w wrappedError) Error() string {
+	if w.error == nil {
+		return w.msg
+	}
+	return w.error.Error() + ": " + w.msg
+}
+
+type interfaceError struct {
+	val string
+}
+
+func TestArrayErrorMarshalFunc(t *testing.T) {
+	prefixed := func(s, prefix string) string {
+		if s == "null" {
+			return ""
+		}
+		return prefix + s + `,`
+	}
+	errs := []error{
+		nil,
+		fmt.Errorf("failure"),
+		loggableError{fmt.Errorf("whoops")},
+		nonLoggableError{fmt.Errorf("oops"), 402},
+	}
+	type testCase struct {
+		name    string
+		marshal func(err error) interface{}
+		want    []string
+	}
+	testCases := []testCase{
+		{
+			name:    "default",
+			marshal: nil,
+			want:    []string{`null`, `"failure"`, `{"l":"WHOOPS"}`, `"oops"`},
+		},
+		{
+			name: "string",
+			marshal: func(err error) interface{} {
+				if err == nil {
+					return nil
+				}
+				return err.Error()
+			},
+			want: []string{`null`, `"failure"`, `"whoops"`, `"oops"`},
+		},
+		{
+			name: "loggable",
+			marshal: func(err error) interface{} {
+				if err == nil {
+					return nil
+				}
+				return loggableError{err}
+			},
+			want: []string{`null`, `{"l":"FAILURE"}`, `{"l":"WHOOPS"}`, `{"l":"OOPS"}`},
+		},
+		{
+			name: "non-loggable",
+			marshal: func(err error) interface{} {
+				if err == nil {
+					return nil
+				}
+				return nonLoggableError{err, 404}
+			},
+			want: []string{`null`, `"failure"`, `"whoops"`, `"oops"`},
+		},
+		{
+			name: "interface",
+			marshal: func(err error) interface{} {
+				var some interfaceError
+				if err != nil {
+					some.val = err.Error()
+				}
+				var interfaceErr interface{} = some
+				return interfaceErr
+			},
+			want: []string{`{}`, `{}`, `{}`, `{}`},
+		},
+		{
+			name: "nilError",
+			marshal: func(err error) interface{} {
+				var errNil error = nil
+				return errNil
+			},
+			want: []string{`null`, `null`, `null`, `null`},
+		},
+		{
+			name: "wrapped error",
+			marshal: func(err error) interface{} {
+				if err == nil {
+					return nil
+				} else if we, ok := err.(wrappedError); ok {
+					return we
+				} else {
+					return wrappedError{err, "addendum"}
+				}
+			},
+			want: []string{`null`, `"failure: addendum"`, `"whoops: addendum"`, `"oops: addendum"`},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			originalErrorMarshalFunc := ErrorMarshalFunc
+			defer func() {
+				ErrorMarshalFunc = originalErrorMarshalFunc
+			}()
+
+			if tc.marshal != nil {
+				ErrorMarshalFunc = tc.marshal
+			}
+
+			t.Run("Err", func(t *testing.T) {
+				for i, err := range errs {
+					want := tc.want[i]
+					t.Run("Arr", func(t *testing.T) {
+						wants := `[` + want + `]`
+						a := Arr().Err(err)
+						if got := decodeObjectToStr(a.write([]byte{})); got != wants {
+							t.Errorf("%s %d Array.Err(%v)\ngot:  %s\nwant: %s", tc.name, i, err, got, wants)
+						}
+					})
+					t.Run("Ctx", func(t *testing.T) {
+						wants := `{` + prefixed(want, `"error":`) + `"message":"msg"}` + "\n"
+						out := &bytes.Buffer{}
+						logger := New(out).With().Err(err).Logger()
+						logger.Log().Msg("msg")
+						if got := decodeIfBinaryToString(out.Bytes()); got != wants {
+							t.Errorf("%s %d Ctx.Err(%v)\ngot:  %v\nwant: %v", tc.name, i, err, got, wants)
+						}
+					})
+					t.Run("Event", func(t *testing.T) {
+						wants := `{` + prefixed(want, `"error":`) + `"message":"msg"}` + "\n"
+						out := &bytes.Buffer{}
+						logger := New(out)
+						logger.Log().Err(err).Msg("msg")
+						if got := decodeIfBinaryToString(out.Bytes()); got != wants {
+							t.Errorf("%s %d Event.Err(%v)\ngot:  %v\nwant: %v", tc.name, i, err, got, wants)
+						}
+					})
+					t.Run("Fields", func(t *testing.T) {
+						if i == 0 && tc.want[i] == "{}" {
+							want = `null`
+						}
+						wants := `{"err":` + want + `,"message":"msg"}` + "\n"
+						out := &bytes.Buffer{}
+						logger := New(out)
+						logger.Log().Fields(map[string]interface{}{"err": err}).Msg("msg")
+						if got := decodeIfBinaryToString(out.Bytes()); got != wants {
+							t.Errorf("%s %d Event.Fields(%v)\ngot:  %v\nwant: %v", tc.name, i, err, got, wants)
+						}
+					})
+				}
+			})
+
+			t.Run("Errs", func(t *testing.T) {
+				want := `[` + strings.Join(tc.want, ",") + `]`
+				t.Run("Arr", func(t *testing.T) {
+					a := Arr().Errs(errs)
+					if got := decodeObjectToStr(a.write([]byte{})); got != want {
+						t.Errorf("%s Array.Errs()\ngot:  %s\nwant: %s", tc.name, got, want)
+					}
+				})
+
+				t.Run("Ctx", func(t *testing.T) {
+					wants := `{"e":` + want + `,"message":"msg"}` + "\n"
+					out := &bytes.Buffer{}
+					logger := New(out).With().Errs("e", errs).Logger()
+					logger.Log().Msg("msg")
+					if got := decodeIfBinaryToString(out.Bytes()); got != wants {
+						t.Errorf("%s Ctx.Errs()\ngot:  %v\nwant: %v", tc.name, got, wants)
+					}
+				})
+				t.Run("Event", func(t *testing.T) {
+					wants := `{"e":` + want + `,"message":"msg"}` + "\n"
+					out := &bytes.Buffer{}
+					logger := New(out)
+					logger.Log().Errs("e", errs).Msg("msg")
+					if got := decodeIfBinaryToString(out.Bytes()); got != wants {
+						t.Errorf("%s Ctx.Errs()\ngot:  %v\nwant: %v", tc.name, got, wants)
+					}
+				})
+				t.Run("Fields", func(t *testing.T) {
+					wants := `{"e":` + want + `,"message":"msg"}` + "\n"
+					out := &bytes.Buffer{}
+					logger := New(out)
+					logger.Log().Fields(map[string]interface{}{"e": errs}).Msg("msg")
+					if got := decodeIfBinaryToString(out.Bytes()); got != wants {
+						t.Errorf("%s Ctx.Errs()\ngot:  %v\nwant: %v", tc.name, got, wants)
+					}
+				})
+			})
+		})
+	}
+}
+
+func TestArray(t *testing.T) {
+	a := Arr().
+		Bool(true).
+		Int(1).
+		Int8(2).
+		Int16(3).
+		Int32(4).
+		Int64(5).
+		Uint(6).
+		Uint8(7).
+		Uint16(8).
+		Uint32(9).
+		Uint64(10).
+		Float32(11.98122).
+		Float64(12.987654321).
+		Str("a").
+		Bytes([]byte("b")).
+		Hex([]byte{0x1f}).
+		RawJSON([]byte(`{"some":"json"}`)).
+		RawJSON([]byte(`{"longer":[1111,2222,3333,4444,5555]}`)).
+		Time(time.Time{}).
+		IPAddr(net.IP{192, 168, 0, 10}).
+		IPPrefix(net.IPNet{IP: net.IP{127, 0, 0, 0}, Mask: net.CIDRMask(24, 32)}).
+		MACAddr(net.HardwareAddr{0x01, 0x23, 0x45, 0x67, 0x89, 0xab}).
+		Interface(struct {
+			Pub  string
+			Tag  string `json:"tag"`
+			priv int
+		}{"A", "j", -5}).
+		Interface(logObjectMarshalerImpl{
+			name: "ZOT",
+			age:  35,
+		}).
+		Dur(0).
+		Dict(Dict().
+			Str("bar", "baz").
+			Int("n", 1),
+		).
+		Err(nil).
+		Err(fmt.Errorf("failure")).
+		Err(loggableError{fmt.Errorf("oops")}).
+		Object(logObjectMarshalerImpl{
+			name: "ZIT",
+			age:  22,
+		}).
+		Type(3.14)
+
+	want := `[true,1,2,3,4,5,6,7,8,9,10,11.98122,12.987654321,"a","b","1f",{"some":"json"},{"longer":[1111,2222,3333,4444,5555]},"0001-01-01T00:00:00Z","192.168.0.10","127.0.0.0/24","01:23:45:67:89:ab",{"Pub":"A","tag":"j"},{"name":"zot","age":-35},0,{"bar":"baz","n":1},null,"failure",{"l":"OOPS"},{"name":"zit","age":-22},"float64"]`
+	if got := decodeObjectToStr(a.write([]byte{})); got != want {
+		t.Errorf("Array.write()\ngot:  %s\nwant: %s", got, want)
+	}
+}
+
+func TestArray_MarshalZerologArray(t *testing.T) {
+	a := Arr()
+	a.MarshalZerologArray(nil) // no-op method, should not panic
+}
+
+func TestInterfaceMarshalFuncError(t *testing.T) {
+	// encoding/json cannot marshal a channel.
+	if _, err := InterfaceMarshalFunc(make(chan int)); err == nil {
+		t.Error("expected an error marshaling a channel")
+	}
+}
+
+type covStringerImpl struct{ s string }
+
+func (s covStringerImpl) String() string { return s.s }
+
+type covLogObjectImpl struct{}
+
+func (covLogObjectImpl) MarshalZerologObject(e *Event) { e.Str("k", "v") }
+
+func TestAsLogObjectMarshalersAndStringers(t *testing.T) {
+	if got := AsLogObjectMarshalers[covLogObjectImpl](nil); got != nil {
+		t.Error("expected nil for nil input")
+	}
+	if got := AsStringers[covStringerImpl](nil); got != nil {
+		t.Error("expected nil for nil input")
+	}
+	in := []covLogObjectImpl{{}}
+	if got := AsLogObjectMarshalers(in); len(got) != 1 {
+		t.Errorf("expected 1 element, got %d", len(got))
+	}
+	ins := []covStringerImpl{{s: "x"}}
+	got := AsStringers(ins)
+	if len(got) != 1 || got[0].String() != "x" {
+		t.Errorf("expected 1 stringer, got %v", got)
+	}
+}
+
+func TestZerologToSlogLevel(t *testing.T) {
+	tests := []struct {
+		zl   Level
+		want slog.Level
+	}{
+		{TraceLevel, slog.LevelDebug - 4},
+		{DebugLevel, slog.LevelDebug},
+		{InfoLevel, slog.LevelInfo},
+		{WarnLevel, slog.LevelWarn},
+		{ErrorLevel, slog.LevelError},
+		{FatalLevel, slog.LevelError + 4},
+		{PanicLevel, slog.LevelError + 8},
+		{NoLevel, slog.LevelInfo}, // default
+	}
+	for _, tt := range tests {
+		if got := zeroToSlogLevel(tt.zl); got != tt.want {
+			t.Errorf("zeroToSlogLevel(%v) = %v, want %v", tt.zl, got, tt.want)
+		}
+	}
+}
+
+func TestJoinPrefix(t *testing.T) {
+	if got := joinPrefix("", "key"); got != "key" {
+		t.Errorf("joinPrefix(\"\", key) = %q", got)
+	}
+	if got := joinPrefix("group", ""); got != "group" {
+		t.Errorf("joinPrefix(group, \"\") = %q", got)
+	}
+	if got := joinPrefix("group", "key"); got != "group.key" {
+		t.Errorf("joinPrefix(group, key) = %q", got)
+	}
+}
+
+func TestAppendSlogAttrEdgeCases(t *testing.T) {
+	var buf bytes.Buffer
+	evt := newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
+
+	// nil event is a no-op.
+	if got := appendSlogAttr(nil, slog.String("k", "v"), ""); got != nil {
+		t.Error("appendSlogAttr(nil, ...) should return nil")
+	}
+
+	// Group with no children is a no-op.
+	appendSlogAttr(evt, slog.Group("empty"), "")
+
+	// Empty key is skipped.
+	appendSlogAttr(evt, slog.String("", "skipped"), "")
+
+	evt.Msg("")
+	out := buf.String()
+	if out != "{}\n" {
+		t.Errorf("expected no fields, got %q", out)
+	}
+
+	// Group with an empty key inside a named group exercises
+	// joinPrefix with an empty key.
+	buf.Reset()
+	evt = newEvent(LevelWriterAdapter{&buf}, DebugLevel, false, nil, nil, NewJSONEncoder())
+	appendSlogAttr(evt, slog.Group("", slog.String("inner", "v")), "g")
+	evt.Msg("")
+	if !bytes.Contains(buf.Bytes(), []byte(`"g.inner":"v"`)) {
+		t.Errorf("expected g.inner field, got %q", buf.String())
+	}
+}
+
+// TestFatalExit verifies that calling Msg on a Fatal event with the default
+// FatalExitFunc terminates the process with exit code 1. It runs in a
+// subprocess because os.Exit cannot be intercepted in-process.

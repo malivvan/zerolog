@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 func TestEncoder_AppendDuration(t *testing.T) {

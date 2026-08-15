@@ -28,3 +28,19 @@ func TestAppendKey(t *testing.T) {
 			string(want))
 	}
 }
+
+func TestAppendEmbeddedJSON(t *testing.T) {
+	var e Encoder
+	dst := e.AppendEmbeddedJSON([]byte(`{"a":1}`), []byte(`{"b":2}`))
+	if got, want := string(dst), `{"a":1}{"b":2}`; got != want {
+		t.Errorf("AppendEmbeddedJSON = %q, want %q", got, want)
+	}
+}
+
+func TestAppendEmbeddedCBOR(t *testing.T) {
+	var e Encoder
+	dst := e.AppendEmbeddedCBOR([]byte(`"cbor":`), []byte{0x01, 0x02})
+	if got, want := string(dst), `"cbor":"data:application/cbor;base64,AQI="`; got != want {
+		t.Errorf("AppendEmbeddedCBOR = %q, want %q", got, want)
+	}
+}

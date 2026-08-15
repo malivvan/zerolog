@@ -1,6 +1,8 @@
-package zerolog
+package zero
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -175,5 +177,42 @@ func TestLevelSampler(t *testing.T) {
 	}
 	if !sampler.Sample(NoLevel) {
 		t.Error("NoLevel should return true when no sampler is set")
+	}
+}
+
+func TestBurstSamplerConcurrentReset(t *testing.T) {
+	ts := time.Now()
+	TimestampFunc = func() time.Time { return ts }
+	defer func() { TimestampFunc = time.Now }()
+
+	// Release all goroutines at once so they race to reset the burst
+	// window; all but one lose the CAS, exercising the lost-race branch
+	// of BurstSampler.inc.
+	s := &BurstSampler{Burst: 1000, Period: time.Second}
+	const n = 32
+	for round := 0; round < 3; round++ {
+		atomic.StoreInt64(&s.resetAt, 0)
+		atomic.StoreUint32(&s.counter, 0)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := 0; i < n; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				if !s.Sample(NoLevel) {
+					t.Error("event within burst should be accepted")
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+		// The counter is approximate under concurrent resets: goroutines
+		// that lose the reset race may clobber it, so only assert it
+		// stayed within bounds. The point of the test is to exercise the
+		// lost-CAS branch of BurstSampler.inc.
+		if c := atomic.LoadUint32(&s.counter); c < 1 || c > n {
+			t.Errorf("round %d: counter = %d, want 1 <= c <= %d", round, c, n)
+		}
 	}
 }

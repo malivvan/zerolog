@@ -1,4 +1,4 @@
-package zerolog
+package zero
 
 import (
 	"context"
@@ -164,7 +164,7 @@ func (e *Event) msg(msg string) {
 		if ErrorHandler != nil {
 			ErrorHandler(err)
 		} else {
-			fmt.Fprintf(os.Stderr, "zerolog: could not write event: %v\n", err)
+			fmt.Fprintf(os.Stderr, "zero: could not write event: %v\n", err)
 		}
 	}
 }
@@ -457,11 +457,11 @@ func (e *Event) Errs(key string, errs []error) *Event {
 // Err adds the field "error" with serialized err to the *Event context.
 // If err is nil, no field is added.
 //
-// To customize the key name, change zerolog.ErrorFieldName.
+// To customize the key name, change zero.ErrorFieldName.
 //
-// If Stack() has been called before and zerolog.ErrorStackMarshaler is defined,
+// If Stack() has been called before and zero.ErrorStackMarshaler is defined,
 // the err is passed to ErrorStackMarshaler and the result is appended to the
-// zerolog.ErrorStackFieldName.
+// zero.ErrorStackFieldName.
 func (e *Event) Err(err error) *Event {
 	if e == nil {
 		return e
@@ -753,7 +753,7 @@ func (e *Event) Floats64(key string, f []float64) *Event {
 }
 
 // Timestamp adds the current local time as UNIX timestamp to the *Event context with the "time" key.
-// To customize the key name, change zerolog.TimestampFieldName.
+// To customize the key name, change zero.TimestampFieldName.
 //
 // NOTE: It won't dedupe the "time" key if the *Event (or *Context) has one
 // already.
@@ -765,7 +765,7 @@ func (e *Event) Timestamp() *Event {
 	return e
 }
 
-// Time adds the field key with t formatted as string using zerolog.TimeFieldFormat.
+// Time adds the field key with t formatted as string using zero.TimeFieldFormat.
 func (e *Event) Time(key string, t time.Time) *Event {
 	if e == nil {
 		return e
@@ -774,7 +774,7 @@ func (e *Event) Time(key string, t time.Time) *Event {
 	return e
 }
 
-// Times adds the field key with t formatted as string using zerolog.TimeFieldFormat.
+// Times adds the field key with t formatted as string using zero.TimeFieldFormat.
 func (e *Event) Times(key string, t []time.Time) *Event {
 	if e == nil {
 		return e
@@ -783,8 +783,8 @@ func (e *Event) Times(key string, t []time.Time) *Event {
 	return e
 }
 
-// Dur adds the field key with duration d stored as zerolog.DurationFieldUnit.
-// If zerolog.DurationFieldInteger is true, durations are rendered as integer
+// Dur adds the field key with duration d stored as zero.DurationFieldUnit.
+// If zero.DurationFieldInteger is true, durations are rendered as integer
 // instead of float.
 func (e *Event) Dur(key string, d time.Duration) *Event {
 	if e == nil {
@@ -794,8 +794,8 @@ func (e *Event) Dur(key string, d time.Duration) *Event {
 	return e
 }
 
-// Durs adds the field key with duration d stored as zerolog.DurationFieldUnit.
-// If zerolog.DurationFieldInteger is true, durations are rendered as integer
+// Durs adds the field key with duration d stored as zero.DurationFieldUnit.
+// If zero.DurationFieldInteger is true, durations are rendered as integer
 // instead of float.
 func (e *Event) Durs(key string, d []time.Duration) *Event {
 	if e == nil {
@@ -856,7 +856,7 @@ func (e *Event) CallerSkipFrame(skip int) *Event {
 	return e
 }
 
-// Caller adds the file:line of the caller with the zerolog.CallerFieldName key.
+// Caller adds the file:line of the caller with the zero.CallerFieldName key.
 // The argument skip is the number of stack frames to ascend
 // Skip If not passed, use the global variable CallerSkipFrameCount
 func (e *Event) Caller(skip ...int) *Event {

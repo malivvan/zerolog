@@ -1,4 +1,4 @@
-package zerolog
+package zero
 
 import (
 	"context"
@@ -7,6 +7,52 @@ import (
 	"net"
 	"time"
 )
+
+var disabledLogger *Logger
+
+func init() {
+	SetGlobalLevel(TraceLevel)
+	l := Nop()
+	disabledLogger = &l
+}
+
+type ctxKey struct{}
+
+// WithContext returns a copy of ctx with the receiver attached. The Logger
+// attached to the provided Context (if any) will not be affected. If the
+// receiver's log level is Disabled it will only be attached to the returned
+// Context if the provided Context has a previously attached Logger. If the
+// provided Context has no attached Logger, a Disabled Logger will not be
+// attached.
+//
+// Note: to modify the existing Logger attached to a Context (instead of
+// replacing it in a new Context), use UpdateContext with the following
+// notation:
+//
+//	ctx := r.Context()
+//	l := zero.Ctx(ctx)
+//	l.UpdateContext(func(c Context) Context {
+//	    return c.Str("bar", "baz")
+//	})
+func (l Logger) WithContext(ctx context.Context) context.Context {
+	if _, ok := ctx.Value(ctxKey{}).(*Logger); !ok && l.level == Disabled {
+		// Do not store disabled logger.
+		return ctx
+	}
+	return context.WithValue(ctx, ctxKey{}, &l)
+}
+
+// Ctx returns the Logger associated with the ctx. If no logger
+// is associated, DefaultContextLogger is returned, unless DefaultContextLogger
+// is nil, in which case a disabled logger is returned.
+func Ctx(ctx context.Context) *Logger {
+	if l, ok := ctx.Value(ctxKey{}).(*Logger); ok {
+		return l
+	} else if l = DefaultContextLogger; l != nil {
+		return l
+	}
+	return disabledLogger
+}
 
 // Context configures a new sub-logger with contextual fields.
 type Context struct {
@@ -399,9 +445,9 @@ func (ts timestampHook) Run(e *Event, level Level, msg string) {
 
 var th = timestampHook{}
 
-// Timestamp adds the current local time to the logger context with the "time" key, formatted using zerolog.TimeFieldFormat.
-// To customize the key name, change zerolog.TimestampFieldName.
-// To customize the time format, change zerolog.TimeFieldFormat.
+// Timestamp adds the current local time to the logger context with the "time" key, formatted using zero.TimeFieldFormat.
+// To customize the key name, change zero.TimestampFieldName.
+// To customize the time format, change zero.TimeFieldFormat.
 //
 // NOTE: It won't dedupe the "time" key if the *Context has one already.
 func (c Context) Timestamp() Context {
@@ -409,13 +455,13 @@ func (c Context) Timestamp() Context {
 	return c
 }
 
-// Time adds the field key with t formatted as string using zerolog.TimeFieldFormat.
+// Time adds the field key with t formatted as string using zero.TimeFieldFormat.
 func (c Context) Time(key string, t time.Time) Context {
 	c.l.context = c.l.enc.AppendTime(c.l.enc.AppendKey(c.l.context, key), t, TimeFieldFormat)
 	return c
 }
 
-// Times adds the field key with t formatted as string using zerolog.TimeFieldFormat.
+// Times adds the field key with t formatted as string using zero.TimeFieldFormat.
 func (c Context) Times(key string, t []time.Time) Context {
 	c.l.context = c.l.enc.AppendTimes(c.l.enc.AppendKey(c.l.context, key), t, TimeFieldFormat)
 	return c
@@ -467,6 +513,11 @@ func newCallerHook(skipFrameCount int) callerHook {
 	return callerHook{callerSkipFrameCount: skipFrameCount}
 }
 
+// contextCallerSkipFrameCount is the number of frames to skip when
+// computing the caller from a context hook: since go 1.12, some auto
+// generated init functions are hidden from runtime.Caller.
+const contextCallerSkipFrameCount = 2
+
 func (ch callerHook) Run(e *Event, level Level, msg string) {
 	switch ch.callerSkipFrameCount {
 	case useGlobalSkipFrameCount:
@@ -485,13 +536,13 @@ const useGlobalSkipFrameCount = math.MinInt32
 // ch is the default caller hook using the global CallerSkipFrameCount.
 var ch = newCallerHook(useGlobalSkipFrameCount)
 
-// Caller adds the file:line of the caller with the zerolog.CallerFieldName key.
+// Caller adds the file:line of the caller with the zero.CallerFieldName key.
 func (c Context) Caller() Context {
 	c.l = c.l.Hook(ch)
 	return c
 }
 
-// CallerWithSkipFrameCount adds the file:line of the caller with the zerolog.CallerFieldName key.
+// CallerWithSkipFrameCount adds the file:line of the caller with the zero.CallerFieldName key.
 // The specified skipFrameCount int will override the global CallerSkipFrameCount for this context's respective logger.
 // If set to -1 the global CallerSkipFrameCount will be used.
 func (c Context) CallerWithSkipFrameCount(skipFrameCount int) Context {

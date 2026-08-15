@@ -1,7 +1,7 @@
 //go:build !windows
 // +build !windows
 
-package zerolog
+package zero
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -197,7 +198,7 @@ func TestTestWriter(t *testing.T) {
 				t.Errorf("Expected %q, got %q.", tt.want, p)
 			}
 
-			log := New(NewConsoleWriter(ConsoleTestWriter(t)))
+			log := New(NewTerminalWriter(TerminalTestWriter(t)))
 			log.Info().Str("name", tt.name).Msg("Success!")
 
 			tb.buf.Reset()
@@ -546,5 +547,111 @@ func TestFilteredLevelWriter_Close(t *testing.T) {
 	}
 	if !errorBuf.closed {
 		t.Error("Underlying closable writer should have been closed")
+	}
+}
+
+// lwOnly is a LevelWriter without a Close method.
+type lwOnly struct {
+	buf *bytes.Buffer
+}
+
+func (l *lwOnly) Write(p []byte) (int, error) { return l.buf.Write(p) }
+func (l *lwOnly) WriteLevel(level Level, p []byte) (int, error) {
+	return l.buf.Write(p)
+}
+
+func TestSyncWriterCloseNonCloser(t *testing.T) {
+	w := SyncWriter(&lwOnly{buf: &bytes.Buffer{}})
+	closer, ok := w.(io.Closer)
+	if !ok {
+		t.Fatal("SyncWriter should return an io.Closer")
+	}
+	if err := closer.Close(); err != nil {
+		t.Errorf("unexpected error closing a non-closer writer: %v", err)
+	}
+}
+
+func TestMultiLevelWriterShortWrite(t *testing.T) {
+	ew := &errorWriter{shortWrite: true}
+	mw := MultiLevelWriter(ew)
+	_, err := mw.Write([]byte("hello"))
+	if err != io.ErrShortWrite {
+		t.Errorf("expected io.ErrShortWrite from Write, got %v", err)
+	}
+	_, err = mw.WriteLevel(DebugLevel, []byte("hello"))
+	if err != io.ErrShortWrite {
+		t.Errorf("expected io.ErrShortWrite from WriteLevel, got %v", err)
+	}
+}
+
+func TestFilteredLevelWriterCloseNonCloser(t *testing.T) {
+	w := &FilteredLevelWriter{Writer: &lwOnly{buf: &bytes.Buffer{}}}
+	if err := w.Close(); err != nil {
+		t.Errorf("unexpected error closing a non-closer writer: %v", err)
+	}
+}
+
+func TestTriggerLevelWriterPassthroughPlainWriter(t *testing.T) {
+	// Destination is not a LevelWriter: WriteLevel falls back to Write.
+	buf := &bytes.Buffer{}
+	w := &TriggerLevelWriter{Writer: buf, ConditionalLevel: DebugLevel, TriggerLevel: ErrorLevel}
+	defer w.Close()
+	n, err := w.WriteLevel(InfoLevel, []byte("info\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != len("info\n") {
+		t.Errorf("n = %d, want %d", n, len("info\n"))
+	}
+	if got := buf.String(); got != "info\n" {
+		t.Errorf("output = %q, want %q", got, "info\n")
+	}
+}
+
+func TestTriggerLevelWriterTriggerEmpty(t *testing.T) {
+	buf := &bytes.Buffer{}
+	w := &TriggerLevelWriter{Writer: LevelWriterAdapter{buf}, ConditionalLevel: DebugLevel, TriggerLevel: ErrorLevel}
+	defer w.Close()
+	// Triggering without buffered lines is a no-op, also when already triggered.
+	if err := w.Trigger(); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+	if err := w.Trigger(); err != nil {
+		t.Errorf("unexpected error on second trigger: %v", err)
+	}
+}
+
+func TestTriggerLevelWriterFlushError(t *testing.T) {
+	dst := &errorWriter{writeError: errors.New("boom")}
+	w := &TriggerLevelWriter{Writer: dst, ConditionalLevel: DebugLevel, TriggerLevel: ErrorLevel}
+	defer w.Close()
+	if _, err := w.WriteLevel(DebugLevel, []byte("cond\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.WriteLevel(ErrorLevel, []byte("trigger\n")); err == nil {
+		t.Error("expected the flush error to propagate")
+	}
+}
+
+func TestTriggerLevelWriterFlushPlain(t *testing.T) {
+	buf := &bytes.Buffer{}
+	w := &TriggerLevelWriter{Writer: buf, ConditionalLevel: DebugLevel, TriggerLevel: ErrorLevel}
+	defer w.Close()
+	if _, err := w.WriteLevel(DebugLevel, []byte("cond\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.WriteLevel(ErrorLevel, []byte("trigger\n")); err != nil {
+		t.Fatal(err)
+	}
+	got := buf.String()
+	if !strings.Contains(got, "cond\n") || !strings.Contains(got, "trigger\n") {
+		t.Errorf("expected buffered and trigger lines, got %q", got)
+	}
+}
+
+func TestTriggerLevelWriterCloseNilBuf(t *testing.T) {
+	w := &TriggerLevelWriter{Writer: io.Discard, ConditionalLevel: DebugLevel, TriggerLevel: ErrorLevel}
+	if err := w.Close(); err != nil {
+		t.Errorf("unexpected error: %v", err)
 	}
 }

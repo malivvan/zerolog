@@ -1,7 +1,7 @@
 //go:build !windows
 // +build !windows
 
-package zerolog
+package zero
 
 import (
 	"io"
@@ -28,14 +28,14 @@ type syslogWriter struct {
 }
 
 // SyslogLevelWriter wraps a SyslogWriter and call the right syslog level
-// method matching the zerolog level.
+// method matching the zero level.
 func SyslogLevelWriter(w SyslogWriter) LevelWriter {
 	return syslogWriter{w, ""}
 }
 
 // SyslogCEEWriter wraps a SyslogWriter with a SyslogLevelWriter that adds a
-// MITRE CEE prefix for JSON syslog entries, compatible with rsyslog 
-// and syslog-ng JSON logging support. 
+// MITRE CEE prefix for JSON syslog entries, compatible with rsyslog
+// and syslog-ng JSON logging support.
 // See https://www.rsyslog.com/json-elasticsearch/
 func SyslogCEEWriter(w SyslogWriter) LevelWriter {
 	return syslogWriter{w, ceePrefix}

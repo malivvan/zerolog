@@ -1,4 +1,4 @@
-package zerolog
+package zero
 
 import (
 	"context"
@@ -225,7 +225,7 @@ func (a *Array) Float64(f float64) *Array {
 	return a
 }
 
-// Time appends t formatted as string using zerolog.TimeFieldFormat.
+// Time appends t formatted as string using zero.TimeFieldFormat.
 func (a *Array) Time(t time.Time) *Array {
 	a.buf = a.enc.AppendTime(a.enc.AppendArrayDelim(a.buf), t, TimeFieldFormat)
 	return a

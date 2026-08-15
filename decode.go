@@ -1,12 +1,12 @@
-package zerolog
+package zero
 
 // decode.go contains helpers to decode a binary (CBOR) formatted log
-// message into JSON. They are used by the console and syslog writers.
+// message into JSON. They are used by the terminal and syslog writers.
 // The decoders are idempotent: JSON input is returned unchanged, so the
 // same helpers work for loggers using any encoder.
 
 import (
-	"github.com/malivvan/zerolog/internal/cbor"
+	"github.com/malivvan/zero/internal/cbor"
 )
 
 // decodeIfBinaryToString - converts a binary formatted log msg to a

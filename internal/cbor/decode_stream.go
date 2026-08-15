@@ -621,7 +621,7 @@ func getReader(str string) *bufio.Reader {
 }
 
 // DecodeIfBinaryToString converts a binary formatted log msg to a
-// JSON formatted String Log message - suitable for printing to Console/Syslog.
+// JSON formatted String Log message - suitable for printing to Terminal/Syslog.
 func DecodeIfBinaryToString(in []byte) string {
 	if binaryFmt(in) {
 		var b bytes.Buffer

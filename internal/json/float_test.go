@@ -8,7 +8,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 var float64Tests = []struct {

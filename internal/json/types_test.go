@@ -10,7 +10,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 func TestAppendNil(t *testing.T) {

@@ -1,13 +1,13 @@
-// Package zerolog provides a lightweight logging library dedicated to JSON logging.
+// Package zero provides a lightweight logging library dedicated to JSON logging.
 //
 // A global Logger can be use for simple logging:
 //
-//	import "github.com/malivvan/zerolog/log"
+//	import "github.com/malivvan/zero/log"
 //
 //	log.Info().Msg("hello world")
 //	// Output: {"time":1494567715,"level":"info","message":"hello world"}
 //
-// NOTE: To import the global logger, import the "log" subpackage "github.com/malivvan/zerolog/log".
+// NOTE: To import the global logger, import the "log" subpackage "github.com/malivvan/zero/log".
 //
 // Fields can be added to log messages:
 //
@@ -16,7 +16,7 @@
 //
 // Create logger instance to manage different outputs:
 //
-//	logger := zerolog.New(os.Stderr).With().Timestamp().Logger()
+//	logger := zero.New(os.Stderr).With().Timestamp().Logger()
 //	logger.Info().
 //	       Str("foo", "bar").
 //	       Msg("hello world")
@@ -30,7 +30,7 @@
 //
 // Level logging
 //
-//	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+//	zero.SetGlobalLevel(zero.InfoLevel)
 //
 //	log.Debug().Msg("filtered out message")
 //	log.Info().Msg("routed message")
@@ -62,7 +62,7 @@
 //
 // Sample logs:
 //
-//	sampled := log.Sample(&zerolog.BasicSampler{N: 10})
+//	sampled := log.Sample(&zero.BasicSampler{N: 10})
 //	sampled.Info().Msg("will be logged every 10 messages")
 //
 // Log with contextual hooks:
@@ -70,15 +70,15 @@
 //	// Create the hook:
 //	type SeverityHook struct{}
 //
-//	func (h SeverityHook) Run(e *zerolog.Event, level zerolog.Level, msg string) {
-//	     if level != zerolog.NoLevel {
+//	func (h SeverityHook) Run(e *zero.Event, level zero.Level, msg string) {
+//	     if level != zero.NoLevel {
 //	         e.Str("severity", level.String())
 //	     }
 //	}
 //
 //	// And use it:
 //	var h SeverityHook
-//	log := zerolog.New(os.Stdout).Hook(h)
+//	log := zero.New(os.Stdout).Hook(h)
 //	log.Warn().Msg("")
 //	// Output: {"level":"warn","severity":"warn"}
 //
@@ -89,7 +89,7 @@
 // There is no fields deduplication out-of-the-box.
 // Using the same key multiple times creates new key in final JSON each time.
 //
-//	logger := zerolog.New(os.Stderr).With().Timestamp().Logger()
+//	logger := zero.New(os.Stderr).With().Timestamp().Logger()
 //	logger.Info().
 //	       Timestamp().
 //	       Msg("dup")
@@ -107,11 +107,11 @@
 //	    logger := log.Logger.With().Logger()
 //
 //	    // Add context fields, for example User-Agent from HTTP headers
-//	    logger.UpdateContext(func(c zerolog.Context) zerolog.Context {
+//	    logger.UpdateContext(func(c zero.Context) zero.Context {
 //	        ...
 //	    })
 //	}
-package zerolog
+package zero
 
 import (
 	"context"
@@ -173,7 +173,7 @@ func (l Level) String() string {
 	return strconv.Itoa(int(l))
 }
 
-// ParseLevel converts a level string into a zerolog Level value.
+// ParseLevel converts a level string into a zero Level value.
 // returns an error if the input string does not match known values.
 func ParseLevel(levelStr string) (Level, error) {
 	switch {

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/malivvan/zerolog/internal"
+	"github.com/malivvan/zero/internal"
 )
 
 var enc = Encoder{}
