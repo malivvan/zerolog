@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rs/zerolog"
+	"github.com/malivvan/zerolog"
 )
 
 func ExampleConsoleWriter() {

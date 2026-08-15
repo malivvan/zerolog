@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/malivvan/zerolog"
+	"github.com/malivvan/zerolog/hlog/internal/mutil"
+	"github.com/malivvan/zerolog/log"
 	"github.com/rs/xid"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/hlog/internal/mutil"
-	"github.com/rs/zerolog/log"
 )
 
 // FromRequest gets the logger in the request's context.

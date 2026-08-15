@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/rs/zerolog"
+	"github.com/malivvan/zerolog"
 )
 
 // Logger is the global logger.

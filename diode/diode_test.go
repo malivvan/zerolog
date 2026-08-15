@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/diode"
-	"github.com/rs/zerolog/internal/cbor"
+	"github.com/malivvan/zerolog"
+	"github.com/malivvan/zerolog/diode"
+	"github.com/malivvan/zerolog/internal/cbor"
 )
 
 func TestNewWriter(t *testing.T) {

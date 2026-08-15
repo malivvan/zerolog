@@ -723,7 +723,7 @@ func TestEvent_ErrWithStackMarshalerNil(t *testing.T) {
 	// When ErrorStackMarshaler returns nil (no stack trace available for this
 	// error), Err() must still log the error value via AnErr.  Without a stack
 	// field, the output is the same as if Stack() had not been called.
-	// Regression test for https://github.com/rs/zerolog/issues/762:
+	// Regression test for https://github.com/malivvan/zerolog/issues/762:
 	// commit f6fbd33 introduced a `case nil: return e` branch that silently
 	// swallowed the error instead of falling through to AnErr.
 	want := `{"error":"test error","message":"test message"}` + "\n"

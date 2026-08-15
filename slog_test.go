@@ -1,16 +1,16 @@
 package zerolog_test
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/internal/cbor"
+	"github.com/malivvan/zerolog"
+	"github.com/malivvan/zerolog/internal/cbor"
 )
 
 func newSlogLogger(buf *bytes.Buffer) *slog.Logger {
