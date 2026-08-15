@@ -28,7 +28,7 @@ func (h *SlogHandler) Enabled(_ context.Context, level slog.Level) bool {
 	if h.logger.w == nil {
 		return false
 	}
-	zl := slogToZerologLevel(level)
+	zl := slogToZeroLevel(level)
 	if zl < GlobalLevel() {
 		return false
 	}
@@ -38,7 +38,7 @@ func (h *SlogHandler) Enabled(_ context.Context, level slog.Level) bool {
 // Handle handles the Record. It converts the slog.Record into a zero event
 // and writes it using the underlying zero.Logger.
 func (h *SlogHandler) Handle(ctx context.Context, record slog.Record) error {
-	zlevel := slogToZerologLevel(record.Level)
+	zlevel := slogToZeroLevel(record.Level)
 	event := h.logger.WithLevel(zlevel)
 	if event == nil {
 		return nil
@@ -121,11 +121,11 @@ func (h *SlogHandler) clone() *SlogHandler {
 	return h2
 }
 
-// slogToZerologLevel maps slog levels to zero levels.
+// slogToZeroLevel maps slog levels to zero levels.
 //
 // slog levels:  Debug=-4, Info=0, Warn=4, Error=8
 // zero levels: Trace=-1, Debug=0, Info=1, Warn=2, Error=3, Fatal=4, Panic=5
-func slogToZerologLevel(level slog.Level) Level {
+func slogToZeroLevel(level slog.Level) Level {
 	switch {
 	case level < slog.LevelDebug:
 		return TraceLevel

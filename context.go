@@ -111,7 +111,7 @@ func (c Context) Array(key string, arr LogArrayMarshaler) Context {
 		return c
 	}
 	a := c.CreateArray()
-	arr.MarshalZerologArray(a)
+	arr.MarshalZeroArray(a)
 	c.l.context = a.write(c.l.context)
 	return c
 }

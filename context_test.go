@@ -79,7 +79,7 @@ type logObjectMarshalerImpl struct {
 	age  int
 }
 
-func (t logObjectMarshalerImpl) MarshalZerologObject(e *Event) {
+func (t logObjectMarshalerImpl) MarshalZeroObject(e *Event) {
 	e.Str("name", strings.ToLower(t.name)).Int("age", -t.age)
 }
 

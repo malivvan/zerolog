@@ -245,7 +245,7 @@ type User struct {
 	Created time.Time
 }
 
-func (u User) MarshalZerologObject(e *Event) {
+func (u User) MarshalZeroObject(e *Event) {
 	e.Str("name", u.Name).
 		Int("age", u.Age).
 		Time("created", u.Created)
@@ -254,7 +254,7 @@ func (u User) MarshalZerologObject(e *Event) {
 type Users []User
 
 // User implements LogObjectMarshaler
-func (uu Users) MarshalZerologArray(a *Array) {
+func (uu Users) MarshalZeroArray(a *Array) {
 	for _, u := range uu {
 		a.Object(u)
 	}
@@ -504,7 +504,7 @@ type Price struct {
 	unit string
 }
 
-func (p Price) MarshalZerologObject(e *Event) {
+func (p Price) MarshalZeroObject(e *Event) {
 	denom := uint64(1)
 	for i := 0; i < p.prec; i++ {
 		denom *= 10

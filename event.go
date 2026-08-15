@@ -58,13 +58,13 @@ func putEvent(e *Event) {
 // LogObjectMarshaler provides a strongly-typed and encoding-agnostic interface
 // to be implemented by types used with Event/Context's Object methods.
 type LogObjectMarshaler interface {
-	MarshalZerologObject(e *Event)
+	MarshalZeroObject(e *Event)
 }
 
 // LogArrayMarshaler provides a strongly-typed and encoding-agnostic interface
 // to be implemented by types used with Event/Context's Array methods.
 type LogArrayMarshaler interface {
-	MarshalZerologArray(a *Array)
+	MarshalZeroArray(a *Array)
 }
 
 func newEvent(w LevelWriter, level Level, stack bool, ctx context.Context, hooks []Hook, enc Encoder) *Event {
@@ -240,7 +240,7 @@ func (e *Event) Array(key string, arr LogArrayMarshaler) *Event {
 		a = aa
 	} else {
 		a = e.CreateArray()
-		arr.MarshalZerologArray(a)
+		arr.MarshalZeroArray(a)
 	}
 	e.buf = a.write(e.buf)
 	return e
@@ -248,7 +248,7 @@ func (e *Event) Array(key string, arr LogArrayMarshaler) *Event {
 
 func (e *Event) appendObject(obj LogObjectMarshaler) {
 	e.buf = e.enc.AppendBeginMarker(e.buf)
-	obj.MarshalZerologObject(e)
+	obj.MarshalZeroObject(e)
 	e.buf = e.enc.AppendEndMarker(e.buf)
 }
 
@@ -311,7 +311,7 @@ func (e *Event) EmbedObject(obj LogObjectMarshaler) *Event {
 	if obj == nil {
 		return e
 	}
-	obj.MarshalZerologObject(e)
+	obj.MarshalZeroObject(e)
 	return e
 }
 

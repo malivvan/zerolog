@@ -4,7 +4,7 @@
 // This file provides a zero writer so that logs printed
 // using zero library can be sent to a journalD.
 //
-// Zerolog's Top level key/Value Pairs are translated to
+// Zero's Top level key/Value Pairs are translated to
 // journald's args - all Values are sent to journald as strings.
 // And all key strings are converted to uppercase and sanitized
 // by replacing any characters not in [A-Z0-9_] with '_' before

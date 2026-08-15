@@ -2,12 +2,12 @@
 
 zero is a fast, structured logger for Go focused on JSON and CBOR output.
 
-It keeps the fluent, low-allocation style of the original zerolog API, but the module was renamed to the `zero` package and repository path. The supported import path is now:
+It keeps the fluent, low-allocation style of the original zero API, but the module was renamed to the `zero` package and repository path. The supported import path is now:
 
 - `github.com/malivvan/zero`
 - `github.com/malivvan/zero/log`
 
-If you are migrating from the older zerolog package, the main changes are the module path and the package name: use `zero.New(...)` instead of a `zerolog` import, and use `github.com/malivvan/zero` instead of `github.com/rs/zerolog`.
+If you are migrating from the older zero package, the main changes are the module path and the package name: use `zero.New(...)` instead of a `zero` import, and use `github.com/malivvan/zero` instead of `github.com/rs/zero`.
 
 ## Features
 
@@ -224,14 +224,14 @@ func main() {
 }
 ```
 
-## Migration from zerolog
+## Migration from zero
 
-The project was renamed from the older zerolog package to `zero`, including the Go module path.
+The project was renamed from the older zero package to `zero`, including the Go module path.
 
 Old:
 
 ```go
-import "github.com/rs/zerolog"
+import "github.com/rs/zero"
 ```
 
 New:
@@ -240,7 +240,7 @@ New:
 import "github.com/malivvan/zero"
 ```
 
-The fluent API remains familiar, but the package and the module path are now `zero` rather than `zerolog`.
+The fluent API remains familiar, but the package and the module path are now `zero` rather than `zero`.
 
 ## Caveats
 

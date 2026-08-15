@@ -1474,14 +1474,14 @@ func TestFatalExit(t *testing.T) {
 	if runtime.GOOS == "js" {
 		t.Skip("subprocess testing is not supported on js")
 	}
-	if os.Getenv("ZEROLOG_FATAL_EXIT") == "1" {
+	if os.Getenv("ZERO_FATAL_EXIT") == "1" {
 		FatalExitFunc = nil
 		l := New(io.Discard)
 		l.Fatal().Msg("bye")
 		return
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=TestFatalExit")
-	cmd.Env = append(os.Environ(), "ZEROLOG_FATAL_EXIT=1")
+	cmd.Env = append(os.Environ(), "ZERO_FATAL_EXIT=1")
 	err := cmd.Run()
 	ee, ok := err.(*exec.ExitError)
 	if !ok || ee.ExitCode() != 1 {

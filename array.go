@@ -59,9 +59,9 @@ func Arr() *Array {
 	return a
 }
 
-// MarshalZerologArray method here is no-op - since data is
+// MarshalZeroArray method here is no-op - since data is
 // already in the needed format.
-func (*Array) MarshalZerologArray(*Array) {
+func (*Array) MarshalZeroArray(*Array) {
 	// untestable: there's no code to be covered
 }
 
