@@ -52,11 +52,11 @@ func TestMultiSyslogWriter(t *testing.T) {
 	log.Error().Msg("error")
 	log.Log().Msg("nolevel")
 	want := []syslogEvent{
-		{"Debug", `{"level":"debug","message":"debug"}` + "\n"},
-		{"Info", `{"level":"info","message":"info"}` + "\n"},
-		{"Warning", `{"level":"warn","message":"warn"}` + "\n"},
-		{"Err", `{"level":"error","message":"error"}` + "\n"},
-		{"Info", `{"message":"nolevel"}` + "\n"},
+		{"Debug", `{"L":"debug","M":"debug"}` + "\n"},
+		{"Info", `{"L":"info","M":"info"}` + "\n"},
+		{"Warning", `{"L":"warn","M":"warn"}` + "\n"},
+		{"Err", `{"L":"error","M":"error"}` + "\n"},
+		{"Info", `{"M":"nolevel"}` + "\n"},
 	}
 	if got := sw.events; !reflect.DeepEqual(got, want) {
 		t.Errorf("Invalid syslog message routing: want %v, got %v", want, got)
@@ -333,7 +333,7 @@ func TestSyncWriter(t *testing.T) {
 	logger := New(syncLevelWriter)
 	logger.Info().Msg("test message")
 
-	expected := `{"level":"info","message":"test message"}` + "\n"
+	expected := `{"L":"info","M":"test message"}` + "\n"
 	if got := levelBuf.String(); got != expected {
 		t.Errorf("SyncWriter with LevelWriter failed: got %q, want %q", got, expected)
 	}

@@ -42,7 +42,7 @@ func TestTerminalWriter_CustomFormatters(t *testing.T) {
 func TestTerminalWriter_PartValueFormatter(t *testing.T) {
 	var buf bytes.Buffer
 	out := zero.TerminalWriter{Out: &buf, NoColor: true,
-		PartsOrder:    []string{"level", "one", "two", "three", "message"},
+		PartsOrder:    []string{zero.LevelFieldName, "one", "two", "three", zero.MessageFieldName},
 		FieldsExclude: []string{"one", "two", "three"}}
 	out.FormatLevel = func(i interface{}) string { return strings.ToUpper(fmt.Sprintf("%-6s", i)) }
 	out.FormatFieldName = func(i interface{}) string { return fmt.Sprintf("%s:", i) }
@@ -142,7 +142,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: false}
 
-		_, err := w.Write([]byte(`{"level": "warn", "message": "Foobar"}`))
+		_, err := w.Write([]byte(`{"L": "warn", "M": "Foobar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -160,7 +160,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf}
 
-		_, err := w.Write([]byte(`{"level": "warn", "message": "Foobar"}`))
+		_, err := w.Write([]byte(`{"L": "warn", "M": "Foobar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -177,9 +177,13 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
+
 		ts := time.Unix(0, 0)
 		d := ts.UTC().Format(time.RFC3339)
-		_, err := w.Write([]byte(`{"time": "` + d + `", "level": "debug", "message": "Foobar", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"T": "` + d + `", "L": "debug", "M": "Foobar", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -195,9 +199,13 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
+
 		ts := time.Unix(0, 123456789)
 		d := ts.UTC().Format(time.RFC3339Nano)
-		_, err := w.Write([]byte(`{"time": "` + d + `", "level": "debug", "message": "Foobar"}`))
+		_, err := w.Write([]byte(`{"T": "` + d + `", "L": "debug", "M": "Foobar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -221,7 +229,7 @@ func TestTerminalWriter(t *testing.T) {
 
 		ts := time.Unix(0, 123456789)
 		d := ts.UTC().Format(time.RFC3339Nano)
-		_, err := w.Write([]byte(`{"time": "` + d + `", "level": "debug", "message": "Foobar"}`))
+		_, err := w.Write([]byte(`{"T": "` + d + `", "L": "debug", "M": "Foobar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -243,7 +251,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, TimeFormat: time.StampMilli, NoColor: true}
 
-		_, err := w.Write([]byte(`{"time": 1234, "level": "debug", "message": "Foobar", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"T": 1234, "L": "debug", "M": "Foobar", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -265,7 +273,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, TimeFormat: time.StampMilli, NoColor: true}
 
-		_, err := w.Write([]byte(`{"time": 1234567, "level": "debug", "message": "Foobar", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"T": 1234567, "L": "debug", "M": "Foobar", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -287,7 +295,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, TimeFormat: time.StampMicro, NoColor: true}
 
-		_, err := w.Write([]byte(`{"time": 1234567891, "level": "debug", "message": "Foobar", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"T": 1234567891, "L": "debug", "M": "Foobar", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -303,7 +311,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
-		_, err := w.Write([]byte(`{"level": "debug", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"L": "debug", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -319,7 +327,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
-		_, err := w.Write([]byte(`{"message": "Foobar", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"M": "Foobar", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -335,7 +343,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: false}
 
-		_, err := w.Write([]byte(`{"level": "warn", "message": "Foobar", "foo": "bar"}`))
+		_, err := w.Write([]byte(`{"L": "warn", "M": "Foobar", "foo": "bar"}`))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
@@ -351,9 +359,13 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
+
 		ts := time.Unix(0, 0)
 		d := ts.UTC().Format(time.RFC3339)
-		evt := `{"time": "` + d + `", "level": "error", "message": "Foobar", "aaa": "bbb", "error": "Error"}`
+		evt := `{"T": "` + d + `", "L": "error", "M": "Foobar", "aaa": "bbb", "E": "Error"}`
 		// t.Log(evt)
 
 		_, err := w.Write([]byte(evt))
@@ -361,7 +373,7 @@ func TestTerminalWriter(t *testing.T) {
 			t.Errorf("Unexpected error when writing output: %s", err)
 		}
 
-		expectedOutput := ts.Format("2006-01-02 15:04:05.000") + " ERR Foobar error=Error aaa=bbb\n"
+		expectedOutput := ts.Format("2006-01-02 15:04:05.000") + " ERR Foobar E=Error aaa=bbb\n"
 		actualOutput := buf.String()
 		if actualOutput != expectedOutput {
 			t.Errorf("Unexpected output %q, want: %q", actualOutput, expectedOutput)
@@ -372,6 +384,10 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
+
 		cwd, err := os.Getwd()
 		if err != nil {
 			t.Fatalf("Cannot get working directory: %s", err)
@@ -381,11 +397,11 @@ func TestTerminalWriter(t *testing.T) {
 		d := ts.UTC().Format(time.RFC3339)
 
 		fields := map[string]interface{}{
-			"time":    d,
-			"level":   "debug",
-			"message": "Foobar",
+			"T":    d,
+			"L":   "debug",
+			"M": "Foobar",
 			"foo":     "bar",
-			"caller":  filepath.Join(cwd, "foo", "bar.go"),
+			"C":  filepath.Join(cwd, "foo", "bar.go"),
 		}
 
 		evt, err := json.Marshal(fields)
@@ -415,7 +431,7 @@ func TestTerminalWriter(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
 
-		evt := `{"level": "debug", "message": "Foobar", "foo": [1, 2, 3], "bar": true}`
+		evt := `{"L": "debug", "M": "Foobar", "foo": [1, 2, 3], "bar": true}`
 		// t.Log(evt)
 
 		_, err := w.Write([]byte(evt))
@@ -462,9 +478,12 @@ func TestTerminalWriter(t *testing.T) {
 					out := zero.NewTerminalWriter()
 					out.NoColor = true
 					out.Out = buf
-					log := zero.New(out)
 
-					log.Debug().Str("level", c.field).Str("foo", "bar").Msg("Hello World")
+					evt := fmt.Sprintf(`{"%s": %q, "%s": "Hello World", "foo": "bar"}`+"\n",
+						zero.LevelFieldName, c.field, zero.MessageFieldName)
+					if _, err := out.Write([]byte(evt)); err != nil {
+						t.Fatalf("unexpected write error: %v", err)
+					}
 
 					actualOutput := buf.String()
 					if actualOutput != c.output {
@@ -496,9 +515,12 @@ func TestTerminalWriter(t *testing.T) {
 					out := zero.NewTerminalWriter()
 					out.NoColor = true
 					out.Out = buf
-					log := zero.New(out)
 
-					log.Debug().Interface("level", c.field).Str("foo", "bar").Msg("Hello World")
+					evt := fmt.Sprintf(`{"%s": %v, "%s": "Hello World", "foo": "bar"}`+"\n",
+						zero.LevelFieldName, c.field, zero.MessageFieldName)
+					if _, err := out.Write([]byte(evt)); err != nil {
+						t.Fatalf("unexpected write error: %v", err)
+					}
 
 					actualOutput := buf.String()
 					if actualOutput != c.output {
@@ -515,9 +537,13 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true, TimeFormat: time.RFC3339}
 
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
+
 		ts := time.Unix(0, 0)
 		d := ts.UTC().Format(time.RFC3339)
-		evt := `{"time": "` + d + `", "level": "info", "message": "Foobar"}`
+		evt := `{"T": "` + d + `", "L": "info", "M": "Foobar"}`
 
 		_, err := w.Write([]byte(evt))
 		if err != nil {
@@ -532,6 +558,10 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 	})
 
 	t.Run("Sets TimeFormat and TimeLocation", func(t *testing.T) {
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
+
 		locs := []*time.Location{time.Local, time.UTC}
 
 		for _, location := range locs {
@@ -545,7 +575,7 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 
 			ts := time.Unix(0, 0)
 			d := ts.UTC().Format(time.RFC3339)
-			evt := `{"time": "` + d + `", "level": "info", "message": "Foobar"}`
+			evt := `{"T": "` + d + `", "L": "info", "M": "Foobar"}`
 
 			_, err := w.Write([]byte(evt))
 			if err != nil {
@@ -562,9 +592,9 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 
 	t.Run("Sets PartsOrder", func(t *testing.T) {
 		buf := &bytes.Buffer{}
-		w := zero.TerminalWriter{Out: buf, NoColor: true, PartsOrder: []string{"message", "level"}}
+		w := zero.TerminalWriter{Out: buf, NoColor: true, PartsOrder: []string{zero.MessageFieldName, zero.LevelFieldName}}
 
-		evt := `{"level": "info", "message": "Foobar"}`
+		evt := `{"L": "info", "M": "Foobar"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -579,10 +609,14 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 
 	t.Run("Sets PartsExclude", func(t *testing.T) {
 		buf := &bytes.Buffer{}
-		w := zero.TerminalWriter{Out: buf, NoColor: true, PartsExclude: []string{"time"}}
+		w := zero.TerminalWriter{Out: buf, NoColor: true, PartsExclude: []string{zero.TimestampFieldName}}
+
+		of := zero.TimeFieldFormat
+		defer func() { zero.TimeFieldFormat = of }()
+		zero.TimeFieldFormat = time.RFC3339
 
 		d := time.Unix(0, 0).UTC().Format(time.RFC3339)
-		evt := `{"time": "` + d + `", "level": "info", "message": "Foobar"}`
+		evt := `{"T": "` + d + `", "L": "info", "M": "Foobar"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -599,7 +633,7 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true, FieldsOrder: []string{"zebra", "aardvark"}}
 
-		evt := `{"level": "info", "message": "Zoo", "aardvark": "Able", "mussel": "Mountain", "zebra": "Zulu"}`
+		evt := `{"L": "info", "M": "Zoo", "aardvark": "Able", "mussel": "Mountain", "zebra": "Zulu"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -616,7 +650,7 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true, FieldsExclude: []string{"foo"}}
 
-		evt := `{"level": "info", "message": "Foobar", "foo":"bar", "baz":"quux"}`
+		evt := `{"L": "info", "M": "Foobar", "foo":"bar", "baz":"quux"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -642,7 +676,7 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 			},
 		}
 
-		evt := `{"level": "info", "message": "This is a test.", "pkg": "main", "fn": "TestFunc"}`
+		evt := `{"L": "info", "M": "This is a test.", "pkg": "main", "fn": "TestFunc"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -664,7 +698,7 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 			PartsExclude: []string{"pkg"},
 		}
 
-		evt := `{"level": "info", "message": "This is a test.", "pkg": "main", "fn": "TestFunc"}`
+		evt := `{"L": "info", "M": "This is a test.", "pkg": "main", "fn": "TestFunc"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -680,14 +714,14 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 	t.Run("Sets FormatExtra", func(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{
-			Out: buf, NoColor: true, PartsOrder: []string{"level", "message"},
+			Out: buf, NoColor: true, PartsOrder: []string{zero.LevelFieldName, zero.MessageFieldName},
 			FormatExtra: func(evt map[string]interface{}, buf *bytes.Buffer) error {
 				buf.WriteString("\nAdditional stacktrace")
 				return nil
 			},
 		}
 
-		evt := `{"level": "info", "message": "Foobar"}`
+		evt := `{"L": "info", "M": "Foobar"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -703,14 +737,14 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 	t.Run("Sets FormatPrepare", func(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{
-			Out: buf, NoColor: true, PartsOrder: []string{"level", "message"},
+			Out: buf, NoColor: true, PartsOrder: []string{zero.LevelFieldName, zero.MessageFieldName},
 			FormatPrepare: func(evt map[string]interface{}) error {
-				evt["message"] = fmt.Sprintf("msg=%s", evt["message"])
+				evt[zero.MessageFieldName] = fmt.Sprintf("msg=%s", evt[zero.MessageFieldName])
 				return nil
 			},
 		}
 
-		evt := `{"level": "info", "message": "Foobar"}`
+		evt := `{"L": "info", "M": "Foobar"}`
 		_, err := w.Write([]byte(evt))
 		if err != nil {
 			t.Errorf("Unexpected error when writing output: %s", err)
@@ -728,7 +762,7 @@ func TestTerminalWriterConfiguration(t *testing.T) {
 
 		timeFormat := "2006-01-02 15:04:05"
 		expectedOutput := "2022-10-20 20:24:50 INF Foobar\n"
-		evt := `{"time": "2022-10-20 20:24:50", "level": "info", "message": "Foobar"}`
+		evt := `{"T": "2022-10-20 20:24:50", "L": "info", "M": "Foobar"}`
 
 		of := zero.TimeFieldFormat
 		defer func() {
@@ -754,7 +788,7 @@ func BenchmarkTerminalWriter(b *testing.B) {
 	b.ResetTimer()
 	b.ReportAllocs()
 
-	var msg = []byte(`{"level": "info", "foo": "bar", "message": "HELLO", "time": "1990-01-01"}`)
+	var msg = []byte(`{"L": "info", "foo": "bar", "M": "HELLO", "T": "1990-01-01"}`)
 
 	w := zero.TerminalWriter{Out: io.Discard, NoColor: false}
 
@@ -786,7 +820,7 @@ func TestTerminalWriterWriteErrors(t *testing.T) {
 			NoColor:       true,
 			FormatPrepare: func(map[string]interface{}) error { return errors.New("prepare failed") },
 		}
-		_, err := w.Write([]byte(`{"level":"info","message":"hi"}`))
+		_, err := w.Write([]byte(`{"L":"info","M":"hi"}`))
 		if err == nil || err.Error() != "prepare failed" {
 			t.Errorf("expected FormatPrepare error, got %v", err)
 		}
@@ -794,7 +828,7 @@ func TestTerminalWriterWriteErrors(t *testing.T) {
 
 	t.Run("output write error", func(t *testing.T) {
 		w := zero.TerminalWriter{Out: &failingWriter{err: errors.New("out failed")}, NoColor: true}
-		_, err := w.Write([]byte(`{"level":"info","message":"hi"}`))
+		_, err := w.Write([]byte(`{"L":"info","M":"hi"}`))
 		if err == nil {
 			t.Error("expected the output write error to propagate")
 		}
@@ -846,7 +880,7 @@ func TestTerminalWriterCustomFormatters(t *testing.T) {
 		FormatErrFieldName:  func(i interface{}) string { return "<EN>" },
 		FormatErrFieldValue: func(i interface{}) string { return "<EV>" },
 	}
-	_, err := w.Write([]byte(`{"level":"info","time":"2021-01-01T00:00:00Z","caller":"x.go:1","message":"hi","error":"oops","foo":"a b"}`))
+	_, err := w.Write([]byte(`{"L":"info","T":"2021-01-01T00:00:00Z","C":"x.go:1","M":"hi","E":"oops","foo":"a b"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -858,8 +892,8 @@ func TestTerminalWriterCustomFormatters(t *testing.T) {
 
 func TestTerminalWriterKnownFieldsNotDuplicated(t *testing.T) {
 	buf := &bytes.Buffer{}
-	w := zero.TerminalWriter{Out: buf, NoColor: true, PartsOrder: []string{"message"}}
-	_, err := w.Write([]byte(`{"level":"info","message":"hi","foo":"bar"}`))
+	w := zero.TerminalWriter{Out: buf, NoColor: true, PartsOrder: []string{zero.MessageFieldName}}
+	_, err := w.Write([]byte(`{"L":"info","M":"hi","foo":"bar"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -867,7 +901,7 @@ func TestTerminalWriterKnownFieldsNotDuplicated(t *testing.T) {
 	if !strings.Contains(got, "foo=bar") {
 		t.Errorf("expected trailing field foo=bar in %q", got)
 	}
-	if strings.Contains(got, "level=info") {
+	if strings.Contains(got, zero.LevelFieldName+"=info") {
 		t.Errorf("level must not be duplicated as a trailing field in %q", got)
 	}
 }
@@ -875,7 +909,7 @@ func TestTerminalWriterKnownFieldsNotDuplicated(t *testing.T) {
 func TestTerminalWriterFieldsOrder(t *testing.T) {
 	buf := &bytes.Buffer{}
 	w := zero.TerminalWriter{Out: buf, NoColor: true, FieldsOrder: []string{"b"}}
-	_, err := w.Write([]byte(`{"level":"info","message":"hi","a":"1","c":"3","b":"2"}`))
+	_, err := w.Write([]byte(`{"L":"info","M":"hi","a":"1","c":"3","b":"2"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -895,7 +929,7 @@ func TestTerminalWriterFieldMarshalError(t *testing.T) {
 
 	buf := &bytes.Buffer{}
 	w := zero.TerminalWriter{Out: buf, NoColor: true}
-	_, err := w.Write([]byte(`{"level":"info","message":"hi","ok":true}`))
+	_, err := w.Write([]byte(`{"L":"info","M":"hi","ok":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -910,7 +944,7 @@ func TestTerminalWriterFormatExtraError(t *testing.T) {
 		NoColor:     true,
 		FormatExtra: func(map[string]interface{}, *bytes.Buffer) error { return errors.New("extra failed") },
 	}
-	_, err := w.Write([]byte(`{"level":"info","message":"hi"}`))
+	_, err := w.Write([]byte(`{"L":"info","M":"hi"}`))
 	if err == nil || err.Error() != "extra failed" {
 		t.Errorf("expected FormatExtra error, got %v", err)
 	}
@@ -921,10 +955,10 @@ func TestTerminalWriterCustomPartWithFormatFieldValue(t *testing.T) {
 	w := zero.TerminalWriter{
 		Out:              buf,
 		NoColor:          true,
-		PartsOrder:       []string{"message", "custom"},
+		PartsOrder:       []string{zero.MessageFieldName, "custom"},
 		FormatFieldValue: func(i interface{}) string { return "[" + fmt.Sprint(i) + "]" },
 	}
-	_, err := w.Write([]byte(`{"level":"info","message":"hi","custom":"val"}`))
+	_, err := w.Write([]byte(`{"L":"info","M":"hi","custom":"val"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -941,7 +975,7 @@ func TestTerminalWriterTimestampFallbacks(t *testing.T) {
 	t.Run("unparseable timestamp string", func(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
-		_, err := w.Write([]byte(`{"time":"not-a-time","level":"info","message":"hi"}`))
+		_, err := w.Write([]byte(`{"T":"not-a-time","L":"info","M":"hi"}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -953,7 +987,7 @@ func TestTerminalWriterTimestampFallbacks(t *testing.T) {
 	t.Run("non-integer numeric timestamp", func(t *testing.T) {
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true}
-		_, err := w.Write([]byte(`{"time":1.5,"level":"info","message":"hi"}`))
+		_, err := w.Write([]byte(`{"T":1.5,"L":"info","M":"hi"}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -966,7 +1000,7 @@ func TestTerminalWriterTimestampFallbacks(t *testing.T) {
 		zero.TimeFieldFormat = zero.TimeFormatUnixNano
 		buf := &bytes.Buffer{}
 		w := zero.TerminalWriter{Out: buf, NoColor: true, TimeFormat: time.StampNano}
-		_, err := w.Write([]byte(`{"time":123456789,"level":"info","message":"hi"}`))
+		_, err := w.Write([]byte(`{"T":123456789,"L":"info","M":"hi"}`))
 		if err != nil {
 			t.Fatal(err)
 		}

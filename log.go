@@ -5,14 +5,14 @@
 //	import "github.com/malivvan/zero/log"
 //
 //	log.Info().Msg("hello world")
-//	// Output: {"time":1494567715,"level":"info","message":"hello world"}
+//	// Output: {"L":"info","T":1494567715,"M":"hello world"}
 //
 // NOTE: To import the global logger, import the "log" subpackage "github.com/malivvan/zero/log".
 //
 // Fields can be added to log messages:
 //
 //	log.Info().Str("foo", "bar").Msg("hello world")
-//	// Output: {"time":1494567715,"level":"info","message":"hello world","foo":"bar"}
+//	// Output: {"L":"info","foo":"bar","T":1494567715,"M":"hello world"}
 //
 // Create logger instance to manage different outputs:
 //
@@ -20,13 +20,13 @@
 //	logger.Info().
 //	       Str("foo", "bar").
 //	       Msg("hello world")
-//	// Output: {"time":1494567715,"level":"info","message":"hello world","foo":"bar"}
+//	// Output: {"L":"info","foo":"bar","T":1494567715,"M":"hello world"}
 //
 // Sub-loggers let you chain loggers with additional context:
 //
 //	sublogger := log.With().Str("component", "foo").Logger()
 //	sublogger.Info().Msg("hello world")
-//	// Output: {"time":1494567715,"level":"info","message":"hello world","component":"foo"}
+//	// Output: {"L":"info","component":"foo","T":1494567715,"M":"hello world"}
 //
 // Level logging
 //
@@ -40,7 +40,7 @@
 //	    value := compute()
 //	    e.Str("foo": value).Msg("some debug message")
 //	}
-//	// Output: {"level":"info","time":1494567715,"routed message"}
+//	// Output: {"L":"info","T":1494567715,"M":"routed message"}
 //
 // Customize automatic field names:
 //
@@ -54,7 +54,7 @@
 // Log with no level and message:
 //
 //	log.Log().Str("foo","bar").Msg("")
-//	// Output: {"time":1494567715,"foo":"bar"}
+//	// Output: {"T":1494567715,"foo":"bar"}
 //
 // Add contextual fields to global Logger:
 //
@@ -80,7 +80,7 @@
 //	var h SeverityHook
 //	log := zero.New(os.Stdout).Hook(h)
 //	log.Warn().Msg("")
-//	// Output: {"level":"warn","severity":"warn"}
+//	// Output: {"L":"warn","severity":"warn"}
 //
 // # Caveats
 //
@@ -93,7 +93,7 @@
 //	logger.Info().
 //	       Timestamp().
 //	       Msg("dup")
-//	// Output: {"level":"info","time":1494567715,"time":1494567715,"message":"dup"}
+//	// Output: {"L":"info","T":1494567715,"T":1494567715,"M":"dup"}
 //
 // In this case, many consumers will take the last value,
 // but this is not guaranteed; check yours if in doubt.

@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/malivvan/zero"
 	"github.com/mattn/go-isatty"
@@ -159,9 +158,10 @@ func init() {
 // environment variables documented in init. It is called once from
 // init and can be re-invoked by tests.
 func initFromEnv() {
-	// Carry the timestamp with nanosecond resolution so terminal time
-	// formats like "2006-01-02 15:04:05.000" have real resolution.
-	zero.TimeFieldFormat = time.RFC3339Nano
+	// Carry the timestamp as a millisecond-precision unix integer so terminal
+	// time formats like "2006-01-02 15:04:05.000" have real resolution while
+	// JSON output stays compact.
+	zero.TimeFieldFormat = zero.TimeFormatUnixMs
 
 	noColor := getenvBool("NOCOLOR", false)
 

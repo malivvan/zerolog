@@ -46,11 +46,11 @@ func TestSlogHandler_BasicInfo(t *testing.T) {
 	logger.Info("hello world")
 
 	m := decodeJSON(t, &buf)
-	if m["level"] != "info" {
-		t.Errorf("expected level info, got %v", m["level"])
+	if m[zero.LevelFieldName] != "info" {
+		t.Errorf("expected level info, got %v", m[zero.LevelFieldName])
 	}
-	if m["message"] != "hello world" {
-		t.Errorf("expected message 'hello world', got %v", m["message"])
+	if m[zero.MessageFieldName] != "hello world" {
+		t.Errorf("expected message 'hello world', got %v", m[zero.MessageFieldName])
 	}
 }
 
@@ -62,11 +62,11 @@ func TestSlogHandler_Debug(t *testing.T) {
 	logger.Debug("debug msg")
 
 	m := decodeJSON(t, &buf)
-	if m["level"] != "debug" {
-		t.Errorf("expected level debug, got %v", m["level"])
+	if m[zero.LevelFieldName] != "debug" {
+		t.Errorf("expected level debug, got %v", m[zero.LevelFieldName])
 	}
-	if m["message"] != "debug msg" {
-		t.Errorf("expected message 'debug msg', got %v", m["message"])
+	if m[zero.MessageFieldName] != "debug msg" {
+		t.Errorf("expected message 'debug msg', got %v", m[zero.MessageFieldName])
 	}
 }
 
@@ -77,8 +77,8 @@ func TestSlogHandler_Warn(t *testing.T) {
 	logger.Warn("warn msg")
 
 	m := decodeJSON(t, &buf)
-	if m["level"] != "warn" {
-		t.Errorf("expected level warn, got %v", m["level"])
+	if m[zero.LevelFieldName] != "warn" {
+		t.Errorf("expected level warn, got %v", m[zero.LevelFieldName])
 	}
 }
 
@@ -89,8 +89,8 @@ func TestSlogHandler_Error(t *testing.T) {
 	logger.Error("error msg")
 
 	m := decodeJSON(t, &buf)
-	if m["level"] != "error" {
-		t.Errorf("expected level error, got %v", m["level"])
+	if m[zero.LevelFieldName] != "error" {
+		t.Errorf("expected level error, got %v", m[zero.LevelFieldName])
 	}
 }
 
@@ -199,8 +199,8 @@ func TestSlogHandler_WithAttrs(t *testing.T) {
 	if m["version"] != float64(2) {
 		t.Errorf("expected version=2, got %v", m["version"])
 	}
-	if m["message"] != "request handled" {
-		t.Errorf("expected message 'request handled', got %v", m["message"])
+	if m[zero.MessageFieldName] != "request handled" {
+		t.Errorf("expected message 'request handled', got %v", m[zero.MessageFieldName])
 	}
 }
 
@@ -428,9 +428,9 @@ func TestSlogHandler_LevelMapping(t *testing.T) {
 		logger.Log(nil, tt.slogLevel, "test")
 
 		m := decodeJSON(t, &buf)
-		if m["level"] != tt.wantLevel {
+		if m[zero.LevelFieldName] != tt.wantLevel {
 			t.Errorf("slog level %d: expected zero level %q, got %q",
-				tt.slogLevel, tt.wantLevel, m["level"])
+				tt.slogLevel, tt.wantLevel, m[zero.LevelFieldName])
 		}
 		buf.Reset()
 	}
@@ -459,8 +459,8 @@ func TestSlogHandler_WithContext(t *testing.T) {
 	if m["service"] != "api" {
 		t.Errorf("expected service=api, got %v", m["service"])
 	}
-	if m["message"] != "request" {
-		t.Errorf("expected message 'request', got %v", m["message"])
+	if m[zero.MessageFieldName] != "request" {
+		t.Errorf("expected message 'request', got %v", m[zero.MessageFieldName])
 	}
 }
 
@@ -584,10 +584,10 @@ func TestSlogHandler_AttrKinds(t *testing.T) {
 		"f":         1.5,
 		"b":         true,
 		"d":         float64(1000),
-		"tm":        "1970-01-01T00:00:00Z",
+		"tm":        float64(0),
 		"err":       "boom",
 		"dur":       float64(2000),
-		"tm2":       "1970-01-01T00:00:01Z",
+		"tm2":       float64(1),
 		"raw":       "bb",
 		"obj":       map[string]interface{}{"A": "x"},
 		"empty-key": "empty-key",

@@ -51,24 +51,24 @@ func TestConsoleWriter(t *testing.T) {
 	w := NewConsoleWriter()
 
 	// LevelWriter path: the event level selects the console method.
-	if _, err := w.WriteLevel(InfoLevel, []byte(`{"level":"info","message":"hi"}`+"\n")); err != nil {
+	if _, err := w.WriteLevel(InfoLevel, []byte(`{"L":"info","M":"hi"}`+"\n")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.WriteLevel(WarnLevel, []byte(`{"level":"warn"}`)); err != nil {
+	if _, err := w.WriteLevel(WarnLevel, []byte(`{"L":"warn"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.WriteLevel(ErrorLevel, []byte(`{"level":"error"}`)); err != nil {
+	if _, err := w.WriteLevel(ErrorLevel, []byte(`{"L":"error"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.WriteLevel(TraceLevel, []byte(`{"level":"trace"}`)); err != nil {
+	if _, err := w.WriteLevel(TraceLevel, []byte(`{"L":"trace"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.WriteLevel(NoLevel, []byte(`{"message":"plain"}`)); err != nil {
+	if _, err := w.WriteLevel(NoLevel, []byte(`{"M":"plain"}`)); err != nil {
 		t.Fatal(err)
 	}
 
 	// io.Writer path: the level is extracted from the payload.
-	if _, err := w.Write([]byte(`{"level":"info","message":"via write"}` + "\n")); err != nil {
+	if _, err := w.Write([]byte(`{"L":"info","M":"via write"}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.Write([]byte("not json")); err != nil {
@@ -88,15 +88,15 @@ func TestConsoleWriter(t *testing.T) {
 	}
 
 	want := []string{
-		`info:{"level":"info","message":"hi"}`,
-		`warn:{"level":"warn"}`,
-		`error:{"level":"error"}`,
-		`debug:{"level":"trace"}`,
-		`log:{"message":"plain"}`,
-		`info:{"level":"info","message":"via write"}`,
+		`info:{"L":"info","M":"hi"}`,
+		`warn:{"L":"warn"}`,
+		`error:{"L":"error"}`,
+		`debug:{"L":"trace"}`,
+		`log:{"M":"plain"}`,
+		`info:{"L":"info","M":"via write"}`,
 		`log:not json`,
 		// The CBOR-encoded event is decoded to JSON and routed by level.
-		`info:{"level":"info","message":"cbor msg"}`,
+		`info:{"L":"info","M":"cbor msg"}`,
 	}
 	if len(*calls) != len(want) {
 		t.Fatalf("calls = %v, want %v", *calls, want)
@@ -121,7 +121,7 @@ func TestConsoleWriterNoConsole(t *testing.T) {
 		t.Error("ConsoleAvailable() = true without a console global")
 	}
 	w := NewConsoleWriter()
-	if _, err := w.Write([]byte(`{"level":"info"}`)); err != ErrConsoleUnavailable {
+	if _, err := w.Write([]byte(`{"L":"info"}`)); err != ErrConsoleUnavailable {
 		t.Errorf("Write error = %v, want ErrConsoleUnavailable", err)
 	}
 }

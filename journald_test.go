@@ -47,7 +47,7 @@ func TestWriteReturnsNoOfWrittenBytes(t *testing.T) {
 	SendFunc = mock.send
 	defer func() { SendFunc = oldSend }()
 
-	input := []byte(`{"level":"info","time":1570912626,"message":"Starting..."}`)
+	input := []byte(`{"L":"info","T":1570912626,"M":"Starting..."}`)
 	wr := NewJournalDWriter()
 	want := len(input)
 	got, err := wr.Write(input)
@@ -179,7 +179,7 @@ func TestWriteOutputs(t *testing.T) {
 	expectedArgs := map[string]string{
 		"TEST_KEY": "value",
 		"NUMBER":   "42",
-		"JSON":     `{"level":"info","test-key":"value","number":42,"message":"Test message"}` + "\n",
+		"JSON":     `{"L":"info","test-key":"value","number":42,"M":"Test message"}` + "\n",
 	}
 
 	for k, v := range expectedArgs {

@@ -280,7 +280,7 @@ func TestEvent_Object(t *testing.T) {
 			t.Errorf("hook was not called")
 		}
 
-		want := `{"obj":{"member":"object-value"},"ctxValue":"ctx-object","stackValue":true,"message":"hello"}`
+		want := `{"obj":{"member":"object-value"},"ctxValue":"ctx-object","stackValue":true,"M":"hello"}`
 		got := strings.TrimSpace(buf.String())
 		if got != want {
 			t.Errorf("Event.EmbedObject()\ngot:  %s\nwant: %s", got, want)
@@ -300,7 +300,7 @@ func TestEvent_Object(t *testing.T) {
 			t.Errorf("hook was not called")
 		}
 
-		want := `{"member":"embedded-value","ctxValue":"ctx-embed","stackValue":false,"message":"hello"}`
+		want := `{"member":"embedded-value","ctxValue":"ctx-embed","stackValue":false,"M":"hello"}`
 		got := strings.TrimSpace(buf.String())
 		if got != want {
 			t.Errorf("Event.EmbedObject()\ngot:  %s\nwant: %s", got, want)
@@ -541,7 +541,7 @@ func TestEvent_MsgFunc(t *testing.T) {
 		t.Errorf("Event.MsgFunc() was not called on non-nil Event")
 	}
 
-	want := `{"message":"called"}`
+	want := `{"M":"called"}`
 	got := strings.TrimSpace(buf.String())
 	if got != want {
 		t.Errorf("Event.MsgFunc() = %q, want %q", got, want)
@@ -559,7 +559,7 @@ func TestEvent_CallerRuntimeFail(t *testing.T) {
 	e.Msg("test")
 
 	got := strings.TrimSpace(buf.String())
-	want := `{"message":"test"}` // No caller field because runtime.Caller failed
+	want := `{"M":"test"}` // No caller field because runtime.Caller failed
 	if got != want {
 		t.Errorf("Event.Caller() with failed runtime.Caller = %q, want %q", got, want)
 	}
@@ -668,7 +668,7 @@ func TestEvent_ErrWithStackMarshaler(t *testing.T) {
 	log.Log().Stack().Err(err).Msg("test message")
 
 	got := buf.String()
-	want := `{"stack":"stack-trace","error":"test error","message":"test message"}` + "\n"
+	want := `{"S":"stack-trace","E":"test error","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Err() with stack marshaler = %q, want %q", got, want)
 	}
@@ -691,7 +691,7 @@ func TestEvent_FieldsWithErrorAndStackMarshaler(t *testing.T) {
 	log.Log().Stack().Fields([]interface{}{"error", err}).Msg("test message")
 
 	got := buf.String()
-	want := `{"error":"test error","stack":"stack-trace","message":"test message"}` + "\n"
+	want := `{"error":"test error","S":"stack-trace","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Fields() with error and stack marshaler = %q, want %q", got, want)
 	}
@@ -714,7 +714,7 @@ func TestEvent_FieldsWithErrorAndStackMarshalerObject(t *testing.T) {
 	log.Log().Stack().Fields([]interface{}{"error", err}).Msg("test message")
 
 	got := buf.String()
-	want := `{"error":"test error","stack":{"stack_func":"stack-data"},"message":"test message"}` + "\n"
+	want := `{"error":"test error","S":{"stack_func":"stack-data"},"M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Fields() with error and stack marshaler object = %q, want %q", got, want)
 	}
@@ -737,7 +737,7 @@ func TestEvent_FieldsWithErrorAndStackMarshalerError(t *testing.T) {
 	log.Log().Stack().Fields([]interface{}{"error", err}).Msg("test message")
 
 	got := buf.String()
-	want := `{"error":"test error","stack":"stack error","message":"test message"}` + "\n"
+	want := `{"error":"test error","S":"stack error","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Fields() with error and stack marshaler error = %q, want %q", got, want)
 	}
@@ -760,7 +760,7 @@ func TestEvent_FieldsWithErrorAndStackMarshalerInterface(t *testing.T) {
 	log.Log().Stack().Fields([]interface{}{"error", err}).Msg("test message")
 
 	got := buf.String()
-	want := `{"error":"test error","stack":42,"message":"test message"}` + "\n"
+	want := `{"error":"test error","S":42,"M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Fields() with error and stack marshaler interface = %q, want %q", got, want)
 	}
@@ -783,7 +783,7 @@ func TestEvent_FieldsWithErrorAndStackMarshalerNil(t *testing.T) {
 	log.Log().Stack().Fields([]interface{}{"error", err}).Msg("test message")
 
 	got := buf.String()
-	want := `{"error":"test error","message":"test message"}` + "\n" // No stack field because marshaler returned nil
+	want := `{"error":"test error","M":"test message"}` + "\n" // No stack field because marshaler returned nil
 	if got != want {
 		t.Errorf("Event.Fields() with error and nil stack marshaler = %q, want %q", got, want)
 	}
@@ -806,7 +806,7 @@ func TestEvent_ErrWithStackMarshalerObject(t *testing.T) {
 	log.Log().Stack().Err(err).Msg("test message")
 
 	got := buf.String()
-	want := `{"stack":{"stack_func":"stack-data"},"error":"test error","message":"test message"}` + "\n"
+	want := `{"S":{"stack_func":"stack-data"},"E":"test error","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Err() with stack marshaler object = %q, want %q", got, want)
 	}
@@ -829,7 +829,7 @@ func TestEvent_ErrWithStackMarshalerError(t *testing.T) {
 	log.Log().Stack().Err(err).Msg("test message")
 
 	got := buf.String()
-	want := `{"stack":"stack error","error":"test error","message":"test message"}` + "\n"
+	want := `{"S":"stack error","E":"test error","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Err() with stack marshaler error = %q, want %q", got, want)
 	}
@@ -852,7 +852,7 @@ func TestEvent_ErrWithStackMarshalerInterface(t *testing.T) {
 	log.Log().Stack().Err(err).Msg("test message")
 
 	got := buf.String()
-	want := `{"stack":42,"error":"test error","message":"test message"}` + "\n"
+	want := `{"S":42,"E":"test error","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Err() with stack marshaler interface = %q, want %q", got, want)
 	}
@@ -881,7 +881,7 @@ func TestEvent_ErrWithStackMarshalerNil(t *testing.T) {
 	// Regression test for https://github.com/malivvan/zero/issues/762:
 	// commit f6fbd33 introduced a `case nil: return e` branch that silently
 	// swallowed the error instead of falling through to AnErr.
-	want := `{"error":"test error","message":"test message"}` + "\n"
+	want := `{"E":"test error","M":"test message"}` + "\n"
 	if got != want {
 		t.Errorf("Event.Err() with nil stack marshaler = %q, want %q", got, want)
 	}
@@ -1030,7 +1030,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 						}
 					})
 					t.Run("Ctx", func(t *testing.T) {
-						wants := `{` + prefixed(want, `"error":`) + `"message":"msg"}` + "\n"
+						wants := `{` + prefixed(want, `"E":`) + `"M":"msg"}` + "\n"
 						out := &bytes.Buffer{}
 						logger := New(out).With().Err(err).Logger()
 						logger.Log().Msg("msg")
@@ -1039,7 +1039,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 						}
 					})
 					t.Run("Event", func(t *testing.T) {
-						wants := `{` + prefixed(want, `"error":`) + `"message":"msg"}` + "\n"
+						wants := `{` + prefixed(want, `"E":`) + `"M":"msg"}` + "\n"
 						out := &bytes.Buffer{}
 						logger := New(out)
 						logger.Log().Err(err).Msg("msg")
@@ -1051,7 +1051,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 						if i == 0 && tc.want[i] == "{}" {
 							want = `null`
 						}
-						wants := `{"err":` + want + `,"message":"msg"}` + "\n"
+						wants := `{"err":` + want + `,"M":"msg"}` + "\n"
 						out := &bytes.Buffer{}
 						logger := New(out)
 						logger.Log().Fields(map[string]interface{}{"err": err}).Msg("msg")
@@ -1072,7 +1072,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 				})
 
 				t.Run("Ctx", func(t *testing.T) {
-					wants := `{"e":` + want + `,"message":"msg"}` + "\n"
+					wants := `{"e":` + want + `,"M":"msg"}` + "\n"
 					out := &bytes.Buffer{}
 					logger := New(out).With().Errs("e", errs).Logger()
 					logger.Log().Msg("msg")
@@ -1081,7 +1081,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 					}
 				})
 				t.Run("Event", func(t *testing.T) {
-					wants := `{"e":` + want + `,"message":"msg"}` + "\n"
+					wants := `{"e":` + want + `,"M":"msg"}` + "\n"
 					out := &bytes.Buffer{}
 					logger := New(out)
 					logger.Log().Errs("e", errs).Msg("msg")
@@ -1090,7 +1090,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 					}
 				})
 				t.Run("Fields", func(t *testing.T) {
-					wants := `{"e":` + want + `,"message":"msg"}` + "\n"
+					wants := `{"e":` + want + `,"M":"msg"}` + "\n"
 					out := &bytes.Buffer{}
 					logger := New(out)
 					logger.Log().Fields(map[string]interface{}{"e": errs}).Msg("msg")
@@ -1104,6 +1104,7 @@ func TestArrayErrorMarshalFunc(t *testing.T) {
 }
 
 func TestArray(t *testing.T) {
+	useRFC3339(t)
 	a := Arr().
 		Bool(true).
 		Int(1).

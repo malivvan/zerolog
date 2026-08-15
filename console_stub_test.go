@@ -13,10 +13,10 @@ func TestConsoleWriterUnavailable(t *testing.T) {
 	}
 	w := NewConsoleWriter()
 
-	if _, err := w.Write([]byte(`{"level":"info","message":"hi"}`)); !errors.Is(err, ErrConsoleUnavailable) {
+	if _, err := w.Write([]byte(`{"L":"info","M":"hi"}`)); !errors.Is(err, ErrConsoleUnavailable) {
 		t.Errorf("Write error = %v, want ErrConsoleUnavailable", err)
 	}
-	if _, err := w.WriteLevel(InfoLevel, []byte(`{"level":"info"}`)); !errors.Is(err, ErrConsoleUnavailable) {
+	if _, err := w.WriteLevel(InfoLevel, []byte(`{"L":"info"}`)); !errors.Is(err, ErrConsoleUnavailable) {
 		t.Errorf("WriteLevel error = %v, want ErrConsoleUnavailable", err)
 	}
 	if err := w.Close(); err != nil {

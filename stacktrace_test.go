@@ -19,7 +19,7 @@ func TestLogStack(t *testing.T) {
 	log.Log().Stack().Err(err).Msg("")
 
 	got := out.String()
-	want := `\{"stack":\[\{"func":"TestLogStack","line":"18","source":"stacktrace_test.go"\},.*\],"error":"from error: error message"\}\n`
+	want := `\{"S":\[\{"func":"TestLogStack","line":"18","source":"stacktrace_test.go"\},.*\],"E":"from error: error message"\}\n`
 	if ok, _ := regexp.MatchString(want, got); !ok {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
@@ -35,7 +35,7 @@ func TestLogStackFields(t *testing.T) {
 	log.Log().Stack().Fields([]interface{}{"error", err}).Msg("")
 
 	got := out.String()
-	want := `\{"error":"from error: error message","stack":\[\{"func":"TestLogStackFields","line":"34","source":"stacktrace_test.go"\},.*\]\}\n`
+	want := `\{"error":"from error: error message","S":\[\{"func":"TestLogStackFields","line":"34","source":"stacktrace_test.go"\},.*\]\}\n`
 	if ok, _ := regexp.MatchString(want, got); !ok {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
@@ -51,7 +51,7 @@ func TestLogStackFromContext(t *testing.T) {
 	log.Log().Err(err).Msg("") // not explicitly calling Stack()
 
 	got := out.String()
-	want := `\{"stack":\[\{"func":"TestLogStackFromContext","line":"50","source":"stacktrace_test.go"\},.*\],"error":"from error: error message"\}\n`
+	want := `\{"S":\[\{"func":"TestLogStackFromContext","line":"50","source":"stacktrace_test.go"\},.*\],"E":"from error: error message"\}\n`
 	if ok, _ := regexp.MatchString(want, got); !ok {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
@@ -67,7 +67,7 @@ func TestLogStackFromContextWith(t *testing.T) {
 	log.Error().Msg("")
 
 	got := out.String()
-	want := `\{"level":"error","stack":\[\{"func":"TestLogStackFromContextWith","line":"63","source":"stacktrace_test.go"\},.*\],"error":"from error: error message"\}\n`
+	want := `\{"L":"error","S":\[\{"func":"TestLogStackFromContextWith","line":"63","source":"stacktrace_test.go"\},.*\],"E":"from error: error message"\}\n`
 	if ok, _ := regexp.MatchString(want, got); !ok {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}

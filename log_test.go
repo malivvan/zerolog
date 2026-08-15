@@ -19,6 +19,16 @@ import (
 	"time"
 )
 
+// useRFC3339 pins TimeFieldFormat to RFC3339 for the duration of the test so
+// that expectations for time.Time fields do not depend on the package default
+// time format.
+func useRFC3339(t *testing.T) {
+	t.Helper()
+	old := TimeFieldFormat
+	TimeFieldFormat = time.RFC3339
+	t.Cleanup(func() { TimeFieldFormat = old })
+}
+
 func TestLog(t *testing.T) {
 	t.Run("empty", func(t *testing.T) {
 		out := &bytes.Buffer{}
@@ -56,7 +66,7 @@ func TestInfo(t *testing.T) {
 		out := &bytes.Buffer{}
 		log := New(out)
 		log.Info().Msg("")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"info"}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"info"}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -65,7 +75,7 @@ func TestInfo(t *testing.T) {
 		out := &bytes.Buffer{}
 		log := New(out)
 		log.Info().Str("foo", "bar").Msg("")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"info","foo":"bar"}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"info","foo":"bar"}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -77,7 +87,7 @@ func TestInfo(t *testing.T) {
 			Str("foo", "bar").
 			Int("n", 123).
 			Msg("")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"info","foo":"bar","n":123}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"info","foo":"bar","n":123}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -102,6 +112,7 @@ func TestEmptyLevelFieldName(t *testing.T) {
 }
 
 func TestWith(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	ctx := New(out).With().
 		Str("string", "foo").
@@ -139,7 +150,7 @@ func TestWith(t *testing.T) {
 	log := ctx.Caller().Logger()
 	log.Log().Msg("")
 	if got, want := decodeIfBinaryToString(out.Bytes()),
-		`{"string":"foo","stringer":"127.0.0.1","stringer_nil":null,"bytes":"bar","hex":"12ef","json":{"some":"json"},"error":"some error","bool":true,"int":1,"int8":2,"int16":3,"int32":4,"int64":5,"uint":6,"uint8":7,"uint16":8,"uint32":9,"uint64":10,"float32":11.101,"float64":12.30303,"time":"0001-01-01T00:00:00Z","dur":0.000003,"any":"test","interface":{"Pub":"a","tag":"b"},"type":"float64","caller":"`+caller+`"}`+"\n"; got != want {
+		`{"string":"foo","stringer":"127.0.0.1","stringer_nil":null,"bytes":"bar","hex":"12ef","json":{"some":"json"},"E":"some error","bool":true,"int":1,"int8":2,"int16":3,"int32":4,"int64":5,"uint":6,"uint8":7,"uint16":8,"uint32":9,"uint64":10,"float32":11.101,"float64":12.30303,"time":"0001-01-01T00:00:00Z","dur":0.000003,"any":"test","interface":{"Pub":"a","tag":"b"},"type":"float64","C":"`+caller+`"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 
@@ -154,7 +165,7 @@ func TestWith(t *testing.T) {
 	}()
 	// The above line is a little contrived, but the line above should be the line due
 	// to the extra frame skip.
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"caller":"`+caller+`"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"C":"`+caller+`"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -174,6 +185,7 @@ func TestStackedWiths(t *testing.T) {
 }
 
 func TestWithPlurals(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	ctx := New(out).
 		With().
@@ -235,6 +247,7 @@ func TestWithReset(t *testing.T) {
 }
 
 func TestFieldsMap(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().Fields(map[string]interface{}{
@@ -270,6 +283,7 @@ func TestFieldsMap(t *testing.T) {
 	}
 }
 func TestFieldsMap_Arrays(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().Fields(map[string]interface{}{
@@ -347,6 +361,7 @@ func TestFieldsErrs(t *testing.T) {
 }
 
 func TestFieldsMapPnt(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().Fields(map[string]interface{}{
@@ -419,6 +434,7 @@ func TestFieldsMapNilPnt(t *testing.T) {
 }
 
 func TestFieldsSlice(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().Fields([]interface{}{
@@ -479,6 +495,7 @@ func TestFieldsNotMapSlice(t *testing.T) {
 }
 
 func TestFields(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	now := time.Now()
@@ -523,7 +540,7 @@ func TestFields(t *testing.T) {
 		Any("logobject", fixtureObj{"a", "z", 1}).
 		Stack().
 		Msg("")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"caller":"`+caller+`","obj":{"Pub":"a","Tag":"z","priv":1},"string":"foo","stringer":"127.0.0.1","bytes":"bar","hex":"12ef","json":{"some":"json"},"cbor":"data:application/cbor;base64,gwGCAgOCBAU=","func":"func_output","error":"some error","bool":true,"int":1,"int8":2,"int16":3,"int32":4,"int64":5,"uint":6,"uint8":7,"uint16":8,"uint32":9,"uint64":10,"ipv4":"192.168.0.100","ipv6":"2001:db8:85a3::8a2e:370:7334","mac":"00:14:22:01:23:45","pfxv4":"192.168.0.100/24","pfxv6":"2001:db8:85a3::8a2e:370:7334/64","float32":11.1234,"float64":12.321321321,"dur":1000,"time":"0001-01-01T00:00:00Z","diff":10000,"type":"string","any":{"A":"test"},"logobject":{"Pub":"a","Tag":"z","priv":1}}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"C":"`+caller+`","obj":{"Pub":"a","Tag":"z","priv":1},"string":"foo","stringer":"127.0.0.1","bytes":"bar","hex":"12ef","json":{"some":"json"},"cbor":"data:application/cbor;base64,gwGCAgOCBAU=","func":"func_output","E":"some error","bool":true,"int":1,"int8":2,"int16":3,"int32":4,"int64":5,"uint":6,"uint8":7,"uint16":8,"uint32":9,"uint64":10,"ipv4":"192.168.0.100","ipv6":"2001:db8:85a3::8a2e:370:7334","mac":"00:14:22:01:23:45","pfxv4":"192.168.0.100/24","pfxv6":"2001:db8:85a3::8a2e:370:7334/64","float32":11.1234,"float64":12.321321321,"dur":1000,"time":"0001-01-01T00:00:00Z","diff":10000,"type":"string","any":{"A":"test"},"logobject":{"Pub":"a","Tag":"z","priv":1}}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -597,6 +614,7 @@ func TestFieldsArrayEmpty(t *testing.T) {
 }
 
 func TestFieldsArraySingleElement(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().
@@ -631,6 +649,7 @@ func TestFieldsArraySingleElement(t *testing.T) {
 }
 
 func TestFieldsArrayMultipleElement(t *testing.T) {
+	useRFC3339(t)
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().
@@ -715,7 +734,7 @@ func TestMsgf(t *testing.T) {
 	out := &bytes.Buffer{}
 	log := New(out)
 	log.Log().Msgf("one %s %.1f %d %v", "two", 3.4, 5, errors.New("six"))
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"message":"one two 3.4 5 six"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"M":"one two 3.4 5 six"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -752,7 +771,7 @@ func TestLevel(t *testing.T) {
 		out := &bytes.Buffer{}
 		log := New(out).Level(InfoLevel)
 		log.Log().Msg("test")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"message":"test"}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"M":"test"}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -761,7 +780,7 @@ func TestLevel(t *testing.T) {
 		out := &bytes.Buffer{}
 		log := New(out).Level(PanicLevel)
 		log.Log().Msg("test")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"message":"test"}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"M":"test"}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -770,7 +789,7 @@ func TestLevel(t *testing.T) {
 		out := &bytes.Buffer{}
 		log := New(out).Level(InfoLevel)
 		log.WithLevel(NoLevel).Msg("test")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"message":"test"}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"M":"test"}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -779,7 +798,7 @@ func TestLevel(t *testing.T) {
 		out := &bytes.Buffer{}
 		log := New(out).Level(InfoLevel)
 		log.Info().Msg("test")
-		if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"info","message":"test"}`+"\n"; got != want {
+		if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"info","M":"test"}`+"\n"; got != want {
 			t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 		}
 	})
@@ -913,24 +932,24 @@ func TestLevelWriter(t *testing.T) {
 		l Level
 		p string
 	}{
-		{TraceLevel, `{"level":"trace","message":"0"}` + "\n"},
-		{DebugLevel, `{"level":"debug","message":"1"}` + "\n"},
-		{InfoLevel, `{"level":"info","message":"2"}` + "\n"},
-		{WarnLevel, `{"level":"warn","message":"3"}` + "\n"},
-		{ErrorLevel, `{"level":"error","message":"4"}` + "\n"},
-		{NoLevel, `{"message":"nolevel-1"}` + "\n"},
-		{TraceLevel, `{"level":"trace","message":"5"}` + "\n"},
-		{DebugLevel, `{"level":"debug","message":"6"}` + "\n"},
-		{InfoLevel, `{"level":"info","message":"7"}` + "\n"},
-		{WarnLevel, `{"level":"warn","message":"8"}` + "\n"},
-		{ErrorLevel, `{"level":"error","message":"9"}` + "\n"},
-		{FatalLevel, `{"level":"fatal","message":"10"}` + "\n"},
-		{PanicLevel, `{"level":"panic","message":"11"}` + "\n"},
-		{NoLevel, `{"message":"nolevel-2"}` + "\n"},
-		{Level(-1), `{"level":"trace","message":"-1"}` + "\n"},
-		{Level(-2), `{"level":"-2","message":"-2"}` + "\n"},
-		{InfoLevel, `{"level":"info","message":"e-1"}` + "\n"},
-		{ErrorLevel, `{"level":"error","error":"some error","message":"e-2"}` + "\n"},
+		{TraceLevel, `{"L":"trace","M":"0"}` + "\n"},
+		{DebugLevel, `{"L":"debug","M":"1"}` + "\n"},
+		{InfoLevel, `{"L":"info","M":"2"}` + "\n"},
+		{WarnLevel, `{"L":"warn","M":"3"}` + "\n"},
+		{ErrorLevel, `{"L":"error","M":"4"}` + "\n"},
+		{NoLevel, `{"M":"nolevel-1"}` + "\n"},
+		{TraceLevel, `{"L":"trace","M":"5"}` + "\n"},
+		{DebugLevel, `{"L":"debug","M":"6"}` + "\n"},
+		{InfoLevel, `{"L":"info","M":"7"}` + "\n"},
+		{WarnLevel, `{"L":"warn","M":"8"}` + "\n"},
+		{ErrorLevel, `{"L":"error","M":"9"}` + "\n"},
+		{FatalLevel, `{"L":"fatal","M":"10"}` + "\n"},
+		{PanicLevel, `{"L":"panic","M":"11"}` + "\n"},
+		{NoLevel, `{"M":"nolevel-2"}` + "\n"},
+		{Level(-1), `{"L":"trace","M":"-1"}` + "\n"},
+		{Level(-2), `{"L":"-2","M":"-2"}` + "\n"},
+		{InfoLevel, `{"L":"info","M":"e-1"}` + "\n"},
+		{ErrorLevel, `{"L":"error","E":"some error","M":"e-2"}` + "\n"},
 	}
 	if got := lw.ops; !reflect.DeepEqual(got, want) {
 		t.Errorf("invalid ops:\ngot:\n%v\nwant:\n%v", got, want)
@@ -988,8 +1007,8 @@ func TestPanicLevel(t *testing.T) {
 		l Level
 		p string
 	}{
-		{PanicLevel, `{"level":"panic","message":"1"}` + "\n"},
-		{PanicLevel, `{"level":"panic","message":"2"}` + "\n"},
+		{PanicLevel, `{"L":"panic","M":"1"}` + "\n"},
+		{PanicLevel, `{"L":"panic","M":"2"}` + "\n"},
 	}
 	if got := lw.ops; !reflect.DeepEqual(got, want) {
 		t.Errorf("invalid ops:\ngot:\n%v\nwant:\n%v", got, want)
@@ -1026,8 +1045,8 @@ func TestFatalLevel(t *testing.T) {
 		l Level
 		p string
 	}{
-		{FatalLevel, `{"level":"fatal","message":"1"}` + "\n"},
-		{FatalLevel, `{"level":"fatal","message":"2"}` + "\n"},
+		{FatalLevel, `{"L":"fatal","M":"1"}` + "\n"},
+		{FatalLevel, `{"L":"fatal","M":"2"}` + "\n"},
 	}
 	if got := lw.ops; !reflect.DeepEqual(got, want) {
 		t.Errorf("invalid ops:\ngot:\n%v\nwant:\n%v", got, want)
@@ -1097,7 +1116,7 @@ func TestContextTimestamp(t *testing.T) {
 	log := New(out).With().Timestamp().Str("foo", "bar").Logger()
 	log.Log().Msg("hello world")
 
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","time":"2001-02-03T04:05:06Z","message":"hello world"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","T":981173106,"M":"hello world"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -1113,7 +1132,7 @@ func TestEventTimestamp(t *testing.T) {
 	log := New(out).With().Str("foo", "bar").Logger()
 	log.Log().Timestamp().Msg("hello world")
 
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","time":"2001-02-03T04:05:06Z","message":"hello world"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","T":981173106,"M":"hello world"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -1124,7 +1143,7 @@ func TestOutputWithoutTimestamp(t *testing.T) {
 	log := New(ignoredOut).Output(out).With().Str("foo", "bar").Logger()
 	log.Log().Msg("hello world")
 
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","message":"hello world"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","M":"hello world"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -1141,7 +1160,7 @@ func TestOutputWithTimestamp(t *testing.T) {
 	log := New(ignoredOut).Output(out).With().Timestamp().Str("foo", "bar").Logger()
 	log.Log().Msg("hello world")
 
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","time":"2001-02-03T04:05:06Z","message":"hello world"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","T":981173106,"M":"hello world"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -1152,7 +1171,7 @@ func TestOutputWithContext(t *testing.T) {
 	log := New(ignoredOut).With().Str("foo", "bar").Logger().Output(out)
 	log.Log().Msg("hello world")
 
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","message":"hello world"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"foo":"bar","M":"hello world"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -1169,7 +1188,7 @@ func TestCallerMarshalFunc(t *testing.T) {
 	pc, file, line, _ = runtime.Caller(0)
 	caller := fmt.Sprintf("%s:%d", file, line+2)
 	log.Log().Caller().Msg("msg")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"caller":"`+caller+`","message":"msg"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"C":"`+caller+`","M":"msg"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 	out.Reset()
@@ -1188,7 +1207,7 @@ func TestCallerMarshalFunc(t *testing.T) {
 	pc, file, line, _ = runtime.Caller(0)
 	caller = CallerMarshalFunc(pc, file, line+2)
 	log.Log().Caller().Msg("msg")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"caller":"`+caller+`","message":"msg"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"C":"`+caller+`","M":"msg"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 }
@@ -1205,25 +1224,25 @@ func TestLevelFieldMarshalFunc(t *testing.T) {
 	log := New(out)
 
 	log.Debug().Msg("test")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"DEBUG","message":"test"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"DEBUG","M":"test"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 	out.Reset()
 
 	log.Info().Msg("test")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"INFO","message":"test"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"INFO","M":"test"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 	out.Reset()
 
 	log.Warn().Msg("test")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"WARN","message":"test"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"WARN","M":"test"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 	out.Reset()
 
 	log.Error().Msg("test")
-	if got, want := decodeIfBinaryToString(out.Bytes()), `{"level":"ERROR","message":"test"}`+"\n"; got != want {
+	if got, want := decodeIfBinaryToString(out.Bytes()), `{"L":"ERROR","M":"test"}`+"\n"; got != want {
 		t.Errorf("invalid log output:\ngot:  %v\nwant: %v", got, want)
 	}
 	out.Reset()
@@ -1259,7 +1278,7 @@ func TestUpdateEmptyContext(t *testing.T) {
 	})
 	log.Info().Msg("no panic")
 
-	want := `{"level":"info","foo":"bar","message":"no panic"}` + "\n"
+	want := `{"L":"info","foo":"bar","M":"no panic"}` + "\n"
 
 	if got := decodeIfBinaryToString(buf.Bytes()); got != want {
 		t.Errorf("invalid log output:\ngot:  %q\nwant: %q", got, want)

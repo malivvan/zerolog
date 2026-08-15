@@ -1,7 +1,6 @@
 package zero
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 )
@@ -99,8 +98,12 @@ func consoleMethodForLine(p []byte) string {
 	return consoleMethod(lvl)
 }
 
-// consoleLine strips the trailing newline added by the encoders so the
+// consoleLine strips the trailing newlines added by the encoders so the
 // console method does not print an extra blank line.
 func consoleLine(p []byte) []byte {
-	return bytes.TrimRight(p, "\n")
+	n := len(p)
+	for n > 0 && p[n-1] == '\n' {
+		n--
+	}
+	return p[:n]
 }

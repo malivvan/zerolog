@@ -39,10 +39,10 @@ const (
 
 var (
 	// TimestampFieldName is the field name used for the timestamp field.
-	TimestampFieldName = "time"
+	TimestampFieldName = "T"
 
 	// LevelFieldName is the field name used for the level field.
-	LevelFieldName = "level"
+	LevelFieldName = "L"
 
 	// LevelTraceValue is the value used for the trace level field.
 	LevelTraceValue = "trace"
@@ -65,13 +65,13 @@ var (
 	}
 
 	// MessageFieldName is the field name used for the message field.
-	MessageFieldName = "message"
+	MessageFieldName = "M"
 
 	// ErrorFieldName is the field name used for error fields.
-	ErrorFieldName = "error"
+	ErrorFieldName = "E"
 
 	// CallerFieldName is the field name used for caller field.
-	CallerFieldName = "caller"
+	CallerFieldName = "C"
 
 	// CallerSkipFrameCount is the number of stack frames to skip to find the caller.
 	CallerSkipFrameCount = 2
@@ -82,7 +82,7 @@ var (
 	}
 
 	// ErrorStackFieldName is the field name used for error stacks.
-	ErrorStackFieldName = "stack"
+	ErrorStackFieldName = "S"
 
 	// ErrorStackMarshaler extract the stack from err if any.
 	ErrorStackMarshaler func(err error) interface{}
@@ -113,7 +113,7 @@ var (
 	// TimeFieldFormat defines the time format of the Time field type. If set to
 	// TimeFormatUnix, TimeFormatUnixMs, TimeFormatUnixMicro or TimeFormatUnixNano, the time is formatted as a UNIX
 	// timestamp as integer.
-	TimeFieldFormat = time.RFC3339
+	TimeFieldFormat = TimeFormatUnix
 
 	// TimestampFunc defines the function called to generate a timestamp.
 	TimestampFunc = time.Now

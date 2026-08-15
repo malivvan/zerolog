@@ -454,7 +454,7 @@ func (e *Event) Errs(key string, errs []error) *Event {
 	return e.Array(key, arr)
 }
 
-// Err adds the field "error" with serialized err to the *Event context.
+// Err adds the ErrorFieldName field with serialized err to the *Event context.
 // If err is nil, no field is added.
 //
 // To customize the key name, change zero.ErrorFieldName.
@@ -752,7 +752,7 @@ func (e *Event) Floats64(key string, f []float64) *Event {
 	return e
 }
 
-// Timestamp adds the current local time as UNIX timestamp to the *Event context with the "time" key.
+// Timestamp adds the current local time as UNIX timestamp to the *Event context with the TimestampFieldName key.
 // To customize the key name, change zero.TimestampFieldName.
 //
 // NOTE: It won't dedupe the "time" key if the *Event (or *Context) has one

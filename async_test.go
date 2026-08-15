@@ -25,7 +25,7 @@ func TestNewWriter(t *testing.T) {
 	log.Print("test")
 
 	w.Close()
-	want := "{\"level\":\"debug\",\"message\":\"test\"}\n"
+	want := "{\"L\":\"debug\",\"M\":\"test\"}\n"
 	got := cbor.DecodeIfBinaryToString(buf.Bytes())
 	if got != want {
 		t.Errorf("Diode New Writer Test failed. got:%s, want:%s!", got, want)
@@ -83,7 +83,7 @@ func TestFatal(t *testing.T) {
 	wg.Wait() // Wait for the goroutine to finish copying
 	slurp := stderrBuf.Bytes()
 
-	want := "{\"level\":\"fatal\",\"message\":\"test\"}\n"
+	want := "{\"L\":\"fatal\",\"M\":\"test\"}\n"
 	got := cbor.DecodeIfBinaryToString(slurp)
 	if got != want {
 		t.Errorf("Diode Fatal Test failed. got:%s, want:%s!", got, want)
@@ -147,7 +147,7 @@ func TestFatalWithFilteredLevelWriter(t *testing.T) {
 	slurp := stdoutBuf.Bytes()
 
 	got := cbor.DecodeIfBinaryToString(slurp)
-	want := "{\"level\":\"fatal\",\"message\":\"test\"}\n"
+	want := "{\"L\":\"fatal\",\"M\":\"test\"}\n"
 	if got != want {
 		t.Errorf("Expected output %q, got: %q", want, got)
 	}
@@ -185,7 +185,7 @@ func TestNewWriterPollerAndNilAlerter(t *testing.T) {
 	log.Print("test")
 	w.Close()
 
-	want := "{\"level\":\"debug\",\"message\":\"test\"}\n"
+	want := "{\"L\":\"debug\",\"M\":\"test\"}\n"
 	got := cbor.DecodeIfBinaryToString(buf.Bytes())
 	if got != want {
 		t.Errorf("Diode poller writer test failed. got:%s, want:%s!", got, want)

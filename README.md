@@ -31,13 +31,10 @@ go get github.com/malivvan/zero/log
 package main
 
 import (
-    "github.com/malivvan/zero"
     "github.com/malivvan/zero/log"
 )
 
 func main() {
-    zero.TimeFieldFormat = zero.TimeFormatUnix
-
     log.Info().
         Str("service", "api").
         Str("env", "prod").
@@ -48,7 +45,18 @@ func main() {
 Output:
 
 ```json
-{"time":1712345678,"level":"info","service":"api","env":"prod","message":"hello world"}
+{"L":"info","service":"api","env":"prod","T":1712345678,"M":"hello world"}
+```
+
+Field names and the time format are compact by default to keep message size
+small: the timestamp is a UNIX integer stored under `T`, the level under `L`
+and the message under `M`. They can be overridden at any time:
+
+```go
+zero.TimestampFieldName = "time"
+zero.LevelFieldName = "level"
+zero.MessageFieldName = "message"
+zero.TimeFieldFormat = time.RFC3339
 ```
 
 ## Global logger
@@ -59,12 +67,10 @@ The global logger package is `github.com/malivvan/zero/log`.
 package main
 
 import (
-    "github.com/malivvan/zero"
     "github.com/malivvan/zero/log"
 )
 
 func main() {
-    zero.TimeFieldFormat = zero.TimeFormatUnix
     log.Info().Msg("startup complete")
 }
 ```
@@ -96,7 +102,7 @@ log.Debug().
 ```
 
 ```json
-{"level":"debug","scale":"833 cents","interval":833.09,"message":"Fibonacci is everywhere"}
+{"L":"debug","scale":"833 cents","interval":833.09,"M":"Fibonacci is everywhere"}
 ```
 
 Common field helpers include:
@@ -158,10 +164,10 @@ log.Error().Err(err).Msg("request failed")
 Output:
 
 ```json
-{"level":"error","error":"database unavailable","message":"request failed"}
+{"L":"error","E":"database unavailable","M":"request failed"}
 ```
 
-The default error field name is `error`, and it can be overridden by setting `zero.ErrorFieldName`.
+The default error field name is `E`, and it can be overridden by setting `zero.ErrorFieldName`.
 
 ## Hooks and sampling
 
@@ -256,7 +262,7 @@ logger.Info().Timestamp().Msg("dup")
 This may produce output like:
 
 ```json
-{"level":"info","time":1712345678,"time":1712345678,"message":"dup"}
+{"L":"info","T":1712345678,"T":1712345678,"M":"dup"}
 ```
 
 ### Concurrency safety

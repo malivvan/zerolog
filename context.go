@@ -445,7 +445,7 @@ func (ts timestampHook) Run(e *Event, level Level, msg string) {
 
 var th = timestampHook{}
 
-// Timestamp adds the current local time to the logger context with the "time" key, formatted using zero.TimeFieldFormat.
+// Timestamp adds the current local time to the logger context with the TimestampFieldName key, formatted using zero.TimeFieldFormat.
 // To customize the key name, change zero.TimestampFieldName.
 // To customize the time format, change zero.TimeFieldFormat.
 //

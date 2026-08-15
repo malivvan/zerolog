@@ -61,12 +61,12 @@ func TestSyslogWriter(t *testing.T) {
 	log.Error().Msg("error")
 	log.Log().Msg("nolevel")
 	want := []syslogEvent{
-		{"Debug", `{"level":"trace","message":"trace"}` + "\n"}, // syslog has no TRACE; mapped to Debug
-		{"Debug", `{"level":"debug","message":"debug"}` + "\n"},
-		{"Info", `{"level":"info","message":"info"}` + "\n"},
-		{"Warning", `{"level":"warn","message":"warn"}` + "\n"},
-		{"Err", `{"level":"error","message":"error"}` + "\n"},
-		{"Info", `{"message":"nolevel"}` + "\n"},
+		{"Debug", `{"L":"trace","M":"trace"}` + "\n"}, // syslog has no TRACE; mapped to Debug
+		{"Debug", `{"L":"debug","M":"debug"}` + "\n"},
+		{"Info", `{"L":"info","M":"info"}` + "\n"},
+		{"Warning", `{"L":"warn","M":"warn"}` + "\n"},
+		{"Err", `{"L":"error","M":"error"}` + "\n"},
+		{"Info", `{"M":"nolevel"}` + "\n"},
 	}
 	if got := sw.events; !reflect.DeepEqual(got, want) {
 		t.Errorf("Invalid syslog message routing: want %v, got %v", want, got)
@@ -164,24 +164,24 @@ func TestSyslogWriter_WriteLevel_AllLevels(t *testing.T) {
 	writer := SyslogLevelWriter(sw)
 
 	// Test all levels to ensure full coverage
-	writer.WriteLevel(TraceLevel, []byte(`{"level":"trace","message":"trace"}`+"\n"))
-	writer.WriteLevel(DebugLevel, []byte(`{"level":"debug","message":"debug"}`+"\n"))
-	writer.WriteLevel(InfoLevel, []byte(`{"level":"info","message":"info"}`+"\n"))
-	writer.WriteLevel(WarnLevel, []byte(`{"level":"warn","message":"warn"}`+"\n"))
-	writer.WriteLevel(ErrorLevel, []byte(`{"level":"error","message":"error"}`+"\n"))
-	writer.WriteLevel(FatalLevel, []byte(`{"level":"fatal","message":"fatal"}`+"\n"))
-	writer.WriteLevel(PanicLevel, []byte(`{"level":"panic","message":"panic"}`+"\n"))
-	writer.WriteLevel(NoLevel, []byte(`{"message":"nolevel"}`+"\n"))
+	writer.WriteLevel(TraceLevel, []byte(`{"L":"trace","M":"trace"}`+"\n"))
+	writer.WriteLevel(DebugLevel, []byte(`{"L":"debug","M":"debug"}`+"\n"))
+	writer.WriteLevel(InfoLevel, []byte(`{"L":"info","M":"info"}`+"\n"))
+	writer.WriteLevel(WarnLevel, []byte(`{"L":"warn","M":"warn"}`+"\n"))
+	writer.WriteLevel(ErrorLevel, []byte(`{"L":"error","M":"error"}`+"\n"))
+	writer.WriteLevel(FatalLevel, []byte(`{"L":"fatal","M":"fatal"}`+"\n"))
+	writer.WriteLevel(PanicLevel, []byte(`{"L":"panic","M":"panic"}`+"\n"))
+	writer.WriteLevel(NoLevel, []byte(`{"M":"nolevel"}`+"\n"))
 
 	want := []syslogEvent{
-		{"Debug", `{"level":"trace","message":"trace"}` + "\n"}, // syslog has no TRACE; mapped to Debug
-		{"Debug", `{"level":"debug","message":"debug"}` + "\n"},
-		{"Info", `{"level":"info","message":"info"}` + "\n"},
-		{"Warning", `{"level":"warn","message":"warn"}` + "\n"},
-		{"Err", `{"level":"error","message":"error"}` + "\n"},
-		{"Emerg", `{"level":"fatal","message":"fatal"}` + "\n"},
-		{"Crit", `{"level":"panic","message":"panic"}` + "\n"},
-		{"Info", `{"message":"nolevel"}` + "\n"},
+		{"Debug", `{"L":"trace","M":"trace"}` + "\n"}, // syslog has no TRACE; mapped to Debug
+		{"Debug", `{"L":"debug","M":"debug"}` + "\n"},
+		{"Info", `{"L":"info","M":"info"}` + "\n"},
+		{"Warning", `{"L":"warn","M":"warn"}` + "\n"},
+		{"Err", `{"L":"error","M":"error"}` + "\n"},
+		{"Emerg", `{"L":"fatal","M":"fatal"}` + "\n"},
+		{"Crit", `{"L":"panic","M":"panic"}` + "\n"},
+		{"Info", `{"M":"nolevel"}` + "\n"},
 	}
 	if got := sw.events; !reflect.DeepEqual(got, want) {
 		t.Errorf("Invalid syslog message routing: want %v, got %v", want, got)

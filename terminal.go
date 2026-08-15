@@ -235,7 +235,7 @@ func (w TerminalWriter) writeFields(evt map[string]interface{}, buf *bytes.Buffe
 		buf.WriteByte(' ')
 	}
 
-	// Move the "error" field to the front
+	// Move the ErrorFieldName field to the front
 	ei := sort.Search(len(fields), func(i int) bool { return fields[i] >= ErrorFieldName })
 	if ei < len(fields) && fields[ei] == ErrorFieldName {
 		fields[ei] = ""

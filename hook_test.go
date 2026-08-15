@@ -50,11 +50,11 @@ func TestHook(t *testing.T) {
 		want string
 		test func(log Logger)
 	}{
-		{"Message", `{"message":"test message"}` + "\n", func(log Logger) {
+		{"Message", `{"M":"test message"}` + "\n", func(log Logger) {
 			log = log.Hook()
 			log.Log().Msg("test message")
 		}},
-		{"Message", `{"level_name":"nolevel","message":"test message"}` + "\n", func(log Logger) {
+		{"Message", `{"level_name":"nolevel","M":"test message"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook)
 			log.Log().Msg("test message")
 		}},
@@ -62,11 +62,11 @@ func TestHook(t *testing.T) {
 			log = log.Hook(levelNameHook)
 			log.Log().Msg("")
 		}},
-		{"Print", `{"level":"debug","level_name":"debug"}` + "\n", func(log Logger) {
+		{"Print", `{"L":"debug","level_name":"debug"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook)
 			log.Print("")
 		}},
-		{"Error", `{"level":"error","level_name":"error"}` + "\n", func(log Logger) {
+		{"Error", `{"L":"error","level_name":"error"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook)
 			log.Error().Msg("")
 		}},
@@ -74,60 +74,60 @@ func TestHook(t *testing.T) {
 			log = log.Hook(copyHook)
 			log.Log().Msg("")
 		}},
-		{"Copy/2", `{"level":"info","copy_has_level":true,"copy_level":"info","copy_msg":"a message","message":"a message"}` + "\n", func(log Logger) {
+		{"Copy/2", `{"L":"info","copy_has_level":true,"copy_level":"info","copy_msg":"a message","M":"a message"}` + "\n", func(log Logger) {
 			log = log.Hook(copyHook)
 			log.Info().Msg("a message")
 		}},
-		{"Multi", `{"level":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"Multi", `{"L":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook).Hook(simpleHook)
 			log.Error().Msg("")
 		}},
-		{"Multi/Message", `{"level":"error","level_name":"error","has_level":true,"test":"logged","message":"a message"}` + "\n", func(log Logger) {
+		{"Multi/Message", `{"L":"error","level_name":"error","has_level":true,"test":"logged","M":"a message"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook).Hook(simpleHook)
 			log.Error().Msg("a message")
 		}},
-		{"Output/single/pre", `{"level":"error","level_name":"error"}` + "\n", func(log Logger) {
+		{"Output/single/pre", `{"L":"error","level_name":"error"}` + "\n", func(log Logger) {
 			ignored := &bytes.Buffer{}
 			log = New(ignored).Hook(levelNameHook).Output(log.w)
 			log.Error().Msg("")
 		}},
-		{"Output/single/post", `{"level":"error","level_name":"error"}` + "\n", func(log Logger) {
+		{"Output/single/post", `{"L":"error","level_name":"error"}` + "\n", func(log Logger) {
 			ignored := &bytes.Buffer{}
 			log = New(ignored).Output(log.w).Hook(levelNameHook)
 			log.Error().Msg("")
 		}},
-		{"Output/multi/pre", `{"level":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"Output/multi/pre", `{"L":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			ignored := &bytes.Buffer{}
 			log = New(ignored).Hook(levelNameHook).Hook(simpleHook).Output(log.w)
 			log.Error().Msg("")
 		}},
-		{"Output/multi/post", `{"level":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"Output/multi/post", `{"L":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			ignored := &bytes.Buffer{}
 			log = New(ignored).Output(log.w).Hook(levelNameHook).Hook(simpleHook)
 			log.Error().Msg("")
 		}},
-		{"Output/mixed", `{"level":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"Output/mixed", `{"L":"error","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			ignored := &bytes.Buffer{}
 			log = New(ignored).Hook(levelNameHook).Output(log.w).Hook(simpleHook)
 			log.Error().Msg("")
 		}},
-		{"With/single/pre", `{"level":"error","with":"pre","level_name":"error"}` + "\n", func(log Logger) {
+		{"With/single/pre", `{"L":"error","with":"pre","level_name":"error"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook).With().Str("with", "pre").Logger()
 			log.Error().Msg("")
 		}},
-		{"With/single/post", `{"level":"error","with":"post","level_name":"error"}` + "\n", func(log Logger) {
+		{"With/single/post", `{"L":"error","with":"post","level_name":"error"}` + "\n", func(log Logger) {
 			log = log.With().Str("with", "post").Logger().Hook(levelNameHook)
 			log.Error().Msg("")
 		}},
-		{"With/multi/pre", `{"level":"error","with":"pre","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"With/multi/pre", `{"L":"error","with":"pre","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook).Hook(simpleHook).With().Str("with", "pre").Logger()
 			log.Error().Msg("")
 		}},
-		{"With/multi/post", `{"level":"error","with":"post","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"With/multi/post", `{"L":"error","with":"post","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			log = log.With().Str("with", "post").Logger().Hook(levelNameHook).Hook(simpleHook)
 			log.Error().Msg("")
 		}},
-		{"With/mixed", `{"level":"error","with":"mixed","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
+		{"With/mixed", `{"L":"error","with":"mixed","level_name":"error","has_level":true,"test":"logged"}` + "\n", func(log Logger) {
 			log = log.Hook(levelNameHook).With().Str("with", "mixed").Logger().Hook(simpleHook)
 			log.Error().Msg("")
 		}},
@@ -135,30 +135,30 @@ func TestHook(t *testing.T) {
 			log = log.Hook(discardHook)
 			log.Log().Msg("test message")
 		}},
-		{"Context/Background", `{"level":"info","message":"test message"}` + "\n", func(log Logger) {
+		{"Context/Background", `{"L":"info","M":"test message"}` + "\n", func(log Logger) {
 			log = log.Hook(contextHook)
 			log.Info().Ctx(context.Background()).Msg("test message")
 		}},
-		{"Context/nil", `{"level":"info","message":"test message"}` + "\n", func(log Logger) {
+		{"Context/nil", `{"L":"info","M":"test message"}` + "\n", func(log Logger) {
 			// passing `nil` where a context is wanted is against
 			// the rules, but people still do it.
 			log = log.Hook(contextHook)
 			log.Info().Ctx(nil).Msg("test message") // nolint
 		}},
-		{"Context/valid", `{"level":"info","context-data":"12345abcdef","message":"test message"}` + "\n", func(log Logger) {
+		{"Context/valid", `{"L":"info","context-data":"12345abcdef","M":"test message"}` + "\n", func(log Logger) {
 			ctx := context.Background()
 			ctx = context.WithValue(ctx, contextKey, "12345abcdef")
 			log = log.Hook(contextHook)
 			log.Info().Ctx(ctx).Msg("test message")
 		}},
-		{"Context/With/valid", `{"level":"info","context-data":"12345abcdef","message":"test message"}` + "\n", func(log Logger) {
+		{"Context/With/valid", `{"L":"info","context-data":"12345abcdef","M":"test message"}` + "\n", func(log Logger) {
 			ctx := context.Background()
 			ctx = context.WithValue(ctx, contextKey, "12345abcdef")
 			log = log.Hook(contextHook)
 			log = log.With().Ctx(ctx).Logger()
 			log.Info().Msg("test message")
 		}},
-		{"None", `{"level":"error"}` + "\n", func(log Logger) {
+		{"None", `{"L":"error"}` + "\n", func(log Logger) {
 			log.Error().Msg("")
 		}},
 	}

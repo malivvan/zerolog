@@ -32,16 +32,16 @@ func TestConsoleMethodForLine(t *testing.T) {
 		line string
 		want string
 	}{
-		{"info", "{\"level\":\"info\",\"message\":\"hi\"}\n", "info"},
-		{"error", `{"level":"error","message":"boom"}`, "error"},
-		{"warn", `{"level":"warn"}`, "warn"},
-		{"debug", `{"level":"debug"}`, "debug"},
-		{"trace", `{"level":"trace"}`, "debug"},
-		{"fatal", `{"level":"fatal"}`, "error"},
-		{"panic", `{"level":"panic"}`, "error"},
-		{"no level", `{"message":"hi"}`, "log"},
+		{"info", "{\"L\":\"info\",\"M\":\"hi\"}\n", "info"},
+		{"error", `{"L":"error","M":"boom"}`, "error"},
+		{"warn", `{"L":"warn"}`, "warn"},
+		{"debug", `{"L":"debug"}`, "debug"},
+		{"trace", `{"L":"trace"}`, "debug"},
+		{"fatal", `{"L":"fatal"}`, "error"},
+		{"panic", `{"L":"panic"}`, "error"},
+		{"no level", `{"M":"hi"}`, "log"},
 		{"not json", "plain text", "log"},
-		{"invalid level", `{"level":"loud"}`, "log"},
+		{"invalid level", `{"L":"loud"}`, "log"},
 		{"custom level field name", `{"severity":"error"}`, "log"},
 	}
 	for _, tt := range tests {
