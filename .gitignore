@@ -25,5 +25,3 @@ _testmain.go
 *.prof
 
 coverage.out
-
-.reasonix
