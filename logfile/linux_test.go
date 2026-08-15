@@ -5,13 +5,36 @@ package logfile
 
 import (
 	"os"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 )
 
+// currentFS holds the fakeFS installed by the current test. It is accessed
+// through an atomic pointer because the logger's mill goroutine may still
+// call the osChown/osStat hooks after the owning test finished and the next
+// test installed its own fakeFS; the hooks themselves are therefore assigned
+// exactly once here, before any goroutine starts.
+var currentFS atomic.Pointer[fakeFS]
+
+func init() {
+	osChown = func(name string, uid, gid int) error {
+		if fs := currentFS.Load(); fs != nil {
+			return fs.Chown(name, uid, gid)
+		}
+		return os.Chown(name, uid, gid)
+	}
+	osStat = func(name string) (os.FileInfo, error) {
+		if fs := currentFS.Load(); fs != nil {
+			return fs.Stat(name)
+		}
+		return os.Stat(name)
+	}
+}
+
 func TestMaintainMode(t *testing.T) {
-	currentTime = fakeTime
 	dir := makeTempDir("TestMaintainMode", t)
 	defer os.RemoveAll(dir)
 
@@ -48,14 +71,9 @@ func TestMaintainMode(t *testing.T) {
 }
 
 func TestMaintainOwner(t *testing.T) {
-	fakeFS := newFakeFS()
-	osChown = fakeFS.Chown
-	osStat = fakeFS.Stat
-	defer func() {
-		osChown = os.Chown
-		osStat = os.Stat
-	}()
-	currentTime = fakeTime
+	testFS := newFakeFS()
+	currentFS.Store(testFS)
+	defer currentFS.Store(nil)
 	dir := makeTempDir("TestMaintainOwner", t)
 	defer os.RemoveAll(dir)
 
@@ -81,12 +99,11 @@ func TestMaintainOwner(t *testing.T) {
 	err = l.Rotate()
 	isNil(err, t)
 
-	equals(555, fakeFS.files[filename].uid, t)
-	equals(666, fakeFS.files[filename].gid, t)
+	equals(555, testFS.get(filename).uid, t)
+	equals(666, testFS.get(filename).gid, t)
 }
 
 func TestCompressMaintainMode(t *testing.T) {
-	currentTime = fakeTime
 
 	dir := makeTempDir("TestCompressMaintainMode", t)
 	defer os.RemoveAll(dir)
@@ -131,14 +148,9 @@ func TestCompressMaintainMode(t *testing.T) {
 }
 
 func TestCompressMaintainOwner(t *testing.T) {
-	fakeFS := newFakeFS()
-	osChown = fakeFS.Chown
-	osStat = fakeFS.Stat
-	defer func() {
-		osChown = os.Chown
-		osStat = os.Stat
-	}()
-	currentTime = fakeTime
+	testFS := newFakeFS()
+	currentFS.Store(testFS)
+	defer currentFS.Store(nil)
 	dir := makeTempDir("TestCompressMaintainOwner", t)
 	defer os.RemoveAll(dir)
 
@@ -172,8 +184,8 @@ func TestCompressMaintainOwner(t *testing.T) {
 	// a compressed version of the log file should now exist with the correct
 	// owner.
 	filename2 := backupFile(dir)
-	equals(555, fakeFS.files[filename2+compressSuffix].uid, t)
-	equals(666, fakeFS.files[filename2+compressSuffix].gid, t)
+	equals(555, testFS.get(filename2+compressSuffix).uid, t)
+	equals(666, testFS.get(filename2+compressSuffix).gid, t)
 }
 
 type fakeFile struct {
@@ -181,7 +193,11 @@ type fakeFile struct {
 	gid int
 }
 
+// fakeFS records chown calls. mu guards files: the map is written by the
+// logger's mill goroutine (compressLogFile -> chown) while the test goroutine
+// reads it.
 type fakeFS struct {
+	mu    sync.Mutex
 	files map[string]fakeFile
 }
 
@@ -189,7 +205,16 @@ func newFakeFS() *fakeFS {
 	return &fakeFS{files: make(map[string]fakeFile)}
 }
 
+// get returns the fakeFile recorded for name, or the zero value if none.
+func (fs *fakeFS) get(name string) fakeFile {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	return fs.files[name]
+}
+
 func (fs *fakeFS) Chown(name string, uid, gid int) error {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
 	fs.files[name] = fakeFile{uid: uid, gid: gid}
 	return nil
 }
