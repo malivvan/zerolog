@@ -1097,7 +1097,7 @@ func TestPanicDisabled(t *testing.T) {
 
 func TestLoggerShouldWithNilWriter(t *testing.T) {
 	// Create a logger with nil writer to test the should method's nil check
-	log := Logger{w: nil, level: TraceLevel}
+	log := logger{w: nil, level: TraceLevel}
 
 	e := log.Info()
 	if e != nil {
@@ -1319,9 +1319,9 @@ func TestUpdateContextOnNopLogger(t *testing.T) {
 }
 
 func TestUpdateContextOnZeroValueLogger(t *testing.T) {
-	// A zero-value Logger has a nil writer and should be treated as
+	// A zero-value logger has a nil writer and should be treated as
 	// disabled by UpdateContext. See issue #643.
-	var log Logger
+	var log logger
 
 	called := false
 	log.UpdateContext(func(c Context) Context {

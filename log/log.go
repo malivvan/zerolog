@@ -130,7 +130,7 @@ func Printf(format string, v ...interface{}) {
 
 // Ctx returns the Logger associated with the ctx. If no logger
 // is associated, a disabled logger is returned.
-func Ctx(ctx context.Context) *zero.Logger {
+func Ctx(ctx context.Context) zero.Logger {
 	return zero.Ctx(ctx)
 }
 

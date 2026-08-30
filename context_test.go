@@ -16,7 +16,7 @@ func TestCtx(t *testing.T) {
 	log := New(io.Discard)
 	ctx := log.WithContext(context.Background())
 	log2 := Ctx(ctx)
-	if !reflect.DeepEqual(log, *log2) {
+	if !reflect.DeepEqual(log, log2) {
 		t.Error("Ctx did not return the expected logger")
 	}
 
@@ -24,7 +24,7 @@ func TestCtx(t *testing.T) {
 	log = log.Level(InfoLevel)
 	ctx = log.WithContext(ctx)
 	log2 = Ctx(ctx)
-	if !reflect.DeepEqual(log, *log2) {
+	if !reflect.DeepEqual(log, log2) {
 		t.Error("Ctx did not return the expected logger")
 	}
 
@@ -33,10 +33,10 @@ func TestCtx(t *testing.T) {
 		t.Error("Ctx did not return the expected logger")
 	}
 
-	DefaultContextLogger = &log
+	DefaultContextLogger = log
 	t.Cleanup(func() { DefaultContextLogger = nil })
 	log2 = Ctx(context.Background())
-	if log2 != &log {
+	if log2 != log {
 		t.Error("Ctx did not return the expected logger")
 	}
 }
@@ -50,7 +50,7 @@ func TestCtxDisabled(t *testing.T) {
 
 	l := New(io.Discard).With().Str("foo", "bar").Logger()
 	ctx = l.WithContext(ctx)
-	if !reflect.DeepEqual(Ctx(ctx), &l) {
+	if !reflect.DeepEqual(Ctx(ctx), l) {
 		t.Error("WithContext did not store logger")
 	}
 
@@ -58,18 +58,18 @@ func TestCtxDisabled(t *testing.T) {
 		return c.Str("bar", "baz")
 	})
 	ctx = l.WithContext(ctx)
-	if !reflect.DeepEqual(Ctx(ctx), &l) {
+	if !reflect.DeepEqual(Ctx(ctx), l) {
 		t.Error("WithContext did not store updated logger")
 	}
 
 	l = l.Level(DebugLevel)
 	ctx = l.WithContext(ctx)
-	if !reflect.DeepEqual(Ctx(ctx), &l) {
+	if !reflect.DeepEqual(Ctx(ctx), l) {
 		t.Error("WithContext did not store copied logger")
 	}
 
 	ctx = dl.WithContext(ctx)
-	if !reflect.DeepEqual(Ctx(ctx), &dl) {
+	if !reflect.DeepEqual(Ctx(ctx), dl) {
 		t.Error("WithContext did not override logger with a disabled logger")
 	}
 }

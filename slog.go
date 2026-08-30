@@ -10,7 +10,7 @@ import (
 // as the underlying log backend. This allows code that uses the standard
 // library's slog package to route log output through zero.
 type SlogHandler struct {
-	logger Logger
+	logger *logger
 	prefix string // group prefix for nested groups
 	attrs  []slog.Attr
 }
@@ -18,14 +18,15 @@ type SlogHandler struct {
 // NewSlogHandler creates a new slog.Handler that writes log records to the
 // given zero.Logger. The handler maps slog levels to zero levels and
 // converts slog attributes to zero fields.
-func NewSlogHandler(logger Logger) *SlogHandler {
-	return &SlogHandler{logger: logger}
+func NewSlogHandler(l Logger) *SlogHandler {
+	zl, _ := l.(*logger)
+	return &SlogHandler{logger: zl}
 }
 
 // Enabled reports whether the handler handles records at the given level.
 // It mirrors Logger.should's level and writer checks (without sampling).
 func (h *SlogHandler) Enabled(_ context.Context, level slog.Level) bool {
-	if h.logger.w == nil {
+	if h.logger == nil || h.logger.w == nil {
 		return false
 	}
 	zl := slogToZeroLevel(level)

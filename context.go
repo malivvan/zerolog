@@ -8,12 +8,11 @@ import (
 	"time"
 )
 
-var disabledLogger *Logger
+var disabledLogger Logger
 
 func init() {
 	SetGlobalLevel(TraceLevel)
-	l := Nop()
-	disabledLogger = &l
+	disabledLogger = Nop()
 }
 
 type ctxKey struct{}
@@ -34,8 +33,8 @@ type ctxKey struct{}
 //	l.UpdateContext(func(c Context) Context {
 //	    return c.Str("bar", "baz")
 //	})
-func (l Logger) WithContext(ctx context.Context) context.Context {
-	if _, ok := ctx.Value(ctxKey{}).(*Logger); !ok && l.level == Disabled {
+func (l logger) WithContext(ctx context.Context) context.Context {
+	if _, ok := ctx.Value(ctxKey{}).(Logger); !ok && l.level == Disabled {
 		// Do not store disabled logger.
 		return ctx
 	}
@@ -45,8 +44,8 @@ func (l Logger) WithContext(ctx context.Context) context.Context {
 // Ctx returns the Logger associated with the ctx. If no logger
 // is associated, DefaultContextLogger is returned, unless DefaultContextLogger
 // is nil, in which case a disabled logger is returned.
-func Ctx(ctx context.Context) *Logger {
-	if l, ok := ctx.Value(ctxKey{}).(*Logger); ok {
+func Ctx(ctx context.Context) Logger {
+	if l, ok := ctx.Value(ctxKey{}).(Logger); ok {
 		return l
 	} else if l = DefaultContextLogger; l != nil {
 		return l
@@ -56,12 +55,18 @@ func Ctx(ctx context.Context) *Logger {
 
 // Context configures a new sub-logger with contextual fields.
 type Context struct {
-	l Logger
+	l logger
 }
 
 // Logger returns the logger with the context previously set.
 func (c Context) Logger() Logger {
-	return c.l
+	return &c.l
+}
+
+// addHooks returns the context with the hooks installed on its logger.
+func (c Context) addHooks(hooks ...Hook) Context {
+	c.l = *(c.l.Hook(hooks...).(*logger))
+	return c
 }
 
 // Fields is a helper function to use a map or slice to set fields using type assertion.
@@ -451,8 +456,7 @@ var th = timestampHook{}
 //
 // NOTE: It won't dedupe the "time" key if the *Context has one already.
 func (c Context) Timestamp() Context {
-	c.l = c.l.Hook(th)
-	return c
+	return c.addHooks(th)
 }
 
 // Time adds the field key with t formatted as string using zero.TimeFieldFormat.
@@ -538,16 +542,14 @@ var ch = newCallerHook(useGlobalSkipFrameCount)
 
 // Caller adds the file:line of the caller with the zero.CallerFieldName key.
 func (c Context) Caller() Context {
-	c.l = c.l.Hook(ch)
-	return c
+	return c.addHooks(ch)
 }
 
 // CallerWithSkipFrameCount adds the file:line of the caller with the zero.CallerFieldName key.
 // The specified skipFrameCount int will override the global CallerSkipFrameCount for this context's respective logger.
 // If set to -1 the global CallerSkipFrameCount will be used.
 func (c Context) CallerWithSkipFrameCount(skipFrameCount int) Context {
-	c.l = c.l.Hook(newCallerHook(skipFrameCount))
-	return c
+	return c.addHooks(newCallerHook(skipFrameCount))
 }
 
 // Stack enables stack trace printing for the error passed to Err().

@@ -227,7 +227,58 @@ func (l Level) MarshalText() ([]byte, error) {
 // call to the Writer's Write method. There is no guarantee on access
 // serialization to the Writer. If your Writer is not thread safe,
 // you may consider a sync wrapper.
-type Logger struct {
+type Logger interface {
+	// Output duplicates the current logger and sets w as its output.
+	Output(w io.Writer) Logger
+	// With creates a child logger with the field added to its context.
+	With() Context
+	// UpdateContext updates the internal logger's context.
+	UpdateContext(update func(c Context) Context)
+	// Level creates a child logger with the minimum accepted level set to level.
+	Level(lvl Level) Logger
+	// GetLevel returns the current Level of l.
+	GetLevel() Level
+	// Encoder returns a logger with the e log message encoder (JSON, CBOR, ...).
+	Encoder(e Encoder) Logger
+	// Sample returns a logger with the s sampler.
+	Sample(s Sampler) Logger
+	// Hook returns a logger with the h Hook.
+	Hook(hooks ...Hook) Logger
+	// Trace starts a new message with trace level.
+	Trace() *Event
+	// Debug starts a new message with debug level.
+	Debug() *Event
+	// Info starts a new message with info level.
+	Info() *Event
+	// Warn starts a new message with warn level.
+	Warn() *Event
+	// Error starts a new message with error level.
+	Error() *Event
+	// Err starts a new message with error level with err as a field if not nil or
+	// with info level if err is nil.
+	Err(err error) *Event
+	// Fatal starts a new message with fatal level.
+	Fatal() *Event
+	// Panic starts a new message with panic level.
+	Panic() *Event
+	// WithLevel starts a new message with level.
+	WithLevel(level Level) *Event
+	// Log starts a new message with no level.
+	Log() *Event
+	// Print sends a log event using debug level and no extra field.
+	Print(v ...interface{})
+	// Printf sends a log event using debug level and no extra field.
+	Printf(format string, v ...interface{})
+	// Println sends a log event using debug level and no extra field.
+	Println(v ...interface{})
+	// Write implements the io.Writer interface.
+	Write(p []byte) (n int, err error)
+	// WithContext returns a copy of ctx with the receiver attached.
+	WithContext(ctx context.Context) context.Context
+}
+
+// logger is the concrete Logger implementation.
+type logger struct {
 	w       LevelWriter
 	level   Level
 	sampler Sampler
@@ -238,6 +289,20 @@ type Logger struct {
 	enc     Encoder
 }
 
+// newLogger creates a root logger with given output writer. If the output writer implements
+// the LevelWriter interface, the WriteLevel method will be called instead of the Write
+// one.
+func newLogger(w io.Writer) *logger {
+	if w == nil {
+		w = io.Discard
+	}
+	lw, ok := w.(LevelWriter)
+	if !ok {
+		lw = LevelWriterAdapter{w}
+	}
+	return &logger{w: lw, level: TraceLevel, enc: NewJSONEncoder()}
+}
+
 // New creates a root logger with given output writer. If the output writer implements
 // the LevelWriter interface, the WriteLevel method will be called instead of the Write
 // one.
@@ -246,14 +311,7 @@ type Logger struct {
 // guarantee on access serialization to the Writer. If your Writer is not thread safe,
 // you may consider using sync wrapper.
 func New(w io.Writer) Logger {
-	if w == nil {
-		w = io.Discard
-	}
-	lw, ok := w.(LevelWriter)
-	if !ok {
-		lw = LevelWriterAdapter{w}
-	}
-	return Logger{w: lw, level: TraceLevel, enc: NewJSONEncoder()}
+	return newLogger(w)
 }
 
 // Nop returns a disabled logger for which all operation are no-op.
@@ -262,8 +320,8 @@ func Nop() Logger {
 }
 
 // Output duplicates the current logger and sets w as its output.
-func (l Logger) Output(w io.Writer) Logger {
-	l2 := New(w)
+func (l logger) Output(w io.Writer) Logger {
+	l2 := newLogger(w)
 	l2.level = l.level
 	l2.sampler = l.sampler
 	l2.stack = l.stack
@@ -279,7 +337,7 @@ func (l Logger) Output(w io.Writer) Logger {
 }
 
 // With creates a child logger with the field added to its context.
-func (l Logger) With() Context {
+func (l logger) With() Context {
 	context := l.context
 	l.context = make([]byte, 0, 500)
 	if context != nil {
@@ -296,7 +354,7 @@ func (l Logger) With() Context {
 //
 // Caution: This method is not concurrency safe.
 // Use the With method to create a child logger before modifying the context from concurrent goroutines.
-func (l *Logger) UpdateContext(update func(c Context) Context) {
+func (l *logger) UpdateContext(update func(c Context) Context) {
 	if l.disabled() {
 		return
 	}
@@ -311,73 +369,73 @@ func (l *Logger) UpdateContext(update func(c Context) Context) {
 }
 
 // Level creates a child logger with the minimum accepted level set to level.
-func (l Logger) Level(lvl Level) Logger {
+func (l logger) Level(lvl Level) Logger {
 	l.level = lvl
-	return l
+	return &l
 }
 
 // GetLevel returns the current Level of l.
-func (l Logger) GetLevel() Level {
+func (l logger) GetLevel() Level {
 	return l.level
 }
 
 // Encoder returns a logger with the e log message encoder (JSON, CBOR, ...).
 // By default, loggers use the JSON encoder; use NewCBOREncoder to produce
 // binary logs or provide your own Encoder implementation for other formats.
-func (l Logger) Encoder(e Encoder) Logger {
+func (l logger) Encoder(e Encoder) Logger {
 	l.enc = e
-	return l
+	return &l
 }
 
 // Sample returns a logger with the s sampler.
-func (l Logger) Sample(s Sampler) Logger {
+func (l logger) Sample(s Sampler) Logger {
 	l.sampler = s
-	return l
+	return &l
 }
 
 // Hook returns a logger with the h Hook.
-func (l Logger) Hook(hooks ...Hook) Logger {
+func (l logger) Hook(hooks ...Hook) Logger {
 	if len(hooks) == 0 {
-		return l
+		return &l
 	}
 	newHooks := make([]Hook, len(l.hooks), len(l.hooks)+len(hooks))
 	copy(newHooks, l.hooks)
 	l.hooks = append(newHooks, hooks...)
-	return l
+	return &l
 }
 
 // Trace starts a new message with trace level.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Trace() *Event {
+func (l *logger) Trace() *Event {
 	return l.newEvent(TraceLevel, nil)
 }
 
 // Debug starts a new message with debug level.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Debug() *Event {
+func (l *logger) Debug() *Event {
 	return l.newEvent(DebugLevel, nil)
 }
 
 // Info starts a new message with info level.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Info() *Event {
+func (l *logger) Info() *Event {
 	return l.newEvent(InfoLevel, nil)
 }
 
 // Warn starts a new message with warn level.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Warn() *Event {
+func (l *logger) Warn() *Event {
 	return l.newEvent(WarnLevel, nil)
 }
 
 // Error starts a new message with error level.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Error() *Event {
+func (l *logger) Error() *Event {
 	return l.newEvent(ErrorLevel, nil)
 }
 
@@ -385,7 +443,7 @@ func (l *Logger) Error() *Event {
 // with info level if err is nil.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Err(err error) *Event {
+func (l *logger) Err(err error) *Event {
 	if err != nil {
 		return l.Error().Err(err)
 	}
@@ -398,7 +456,7 @@ func (l *Logger) Err(err error) *Event {
 // using os.Exit(1), any desired behavior can be implemented by setting FatalExitFunc.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Fatal() *Event {
+func (l *logger) Fatal() *Event {
 	return l.newEvent(FatalLevel, func(msg string) {
 		if closer, ok := l.w.(io.Closer); ok {
 			// Close the writer to flush any buffered message. Otherwise the message
@@ -418,7 +476,7 @@ func (l *Logger) Fatal() *Event {
 // is called by the Msg method, which stops the ordinary flow of a goroutine.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Panic() *Event {
+func (l *logger) Panic() *Event {
 	return l.newEvent(PanicLevel, func(msg string) { panic(msg) })
 }
 
@@ -427,7 +485,7 @@ func (l *Logger) Panic() *Event {
 // flow of a goroutine when used with their respective levels.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) WithLevel(level Level) *Event {
+func (l *logger) WithLevel(level Level) *Event {
 	switch level {
 	case TraceLevel:
 		return l.Trace()
@@ -456,13 +514,13 @@ func (l *Logger) WithLevel(level Level) *Event {
 // will still disable events produced by this method.
 //
 // You must call Msg on the returned event in order to send the event.
-func (l *Logger) Log() *Event {
+func (l *logger) Log() *Event {
 	return l.newEvent(NoLevel, nil)
 }
 
 // Print sends a log event using debug level and no extra field.
 // Arguments are handled in the manner of fmt.Print.
-func (l *Logger) Print(v ...interface{}) {
+func (l *logger) Print(v ...interface{}) {
 	if e := l.Debug(); e.Enabled() {
 		e.CallerSkipFrame(1).Msg(fmt.Sprint(v...))
 	}
@@ -470,7 +528,7 @@ func (l *Logger) Print(v ...interface{}) {
 
 // Printf sends a log event using debug level and no extra field.
 // Arguments are handled in the manner of fmt.Printf.
-func (l *Logger) Printf(format string, v ...interface{}) {
+func (l *logger) Printf(format string, v ...interface{}) {
 	if e := l.Debug(); e.Enabled() {
 		e.CallerSkipFrame(1).Msg(fmt.Sprintf(format, v...))
 	}
@@ -478,7 +536,7 @@ func (l *Logger) Printf(format string, v ...interface{}) {
 
 // Println sends a log event using debug level and no extra field.
 // Arguments are handled in the manner of fmt.Println.
-func (l *Logger) Println(v ...interface{}) {
+func (l *logger) Println(v ...interface{}) {
 	if e := l.Debug(); e.Enabled() {
 		e.CallerSkipFrame(1).Msg(fmt.Sprintln(v...))
 	}
@@ -486,7 +544,7 @@ func (l *Logger) Println(v ...interface{}) {
 
 // Write implements the io.Writer interface. This is useful to set as a writer
 // for the standard library log.
-func (l Logger) Write(p []byte) (n int, err error) {
+func (l logger) Write(p []byte) (n int, err error) {
 	n = len(p)
 	if n > 0 && p[n-1] == '\n' {
 		// Trim CR added by stdlog.
@@ -496,7 +554,7 @@ func (l Logger) Write(p []byte) (n int, err error) {
 	return
 }
 
-func (l *Logger) newEvent(level Level, done func(string)) *Event {
+func (l *logger) newEvent(level Level, done func(string)) *Event {
 	enabled := l.should(level)
 	if !enabled {
 		if done != nil {
@@ -515,17 +573,17 @@ func (l *Logger) newEvent(level Level, done func(string)) *Event {
 	return e
 }
 
-func (l *Logger) scratchEvent() *Event {
+func (l *logger) scratchEvent() *Event {
 	return newEvent(LevelWriterAdapter{io.Discard}, DebugLevel, l.stack, l.ctx, l.hooks, l.enc)
 }
 
 // disabled returns true if the logger is a disabled or nop logger.
-func (l *Logger) disabled() bool {
+func (l *logger) disabled() bool {
 	return l.w == nil || l.level == Disabled
 }
 
 // should returns true if the log event should be logged.
-func (l *Logger) should(lvl Level) bool {
+func (l *logger) should(lvl Level) bool {
 	if l.disabled() {
 		return false
 	}

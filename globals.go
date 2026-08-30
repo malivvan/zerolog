@@ -141,7 +141,7 @@ var (
 
 	// DefaultContextLogger is returned from Ctx() if there is no logger associated
 	// with the context.
-	DefaultContextLogger *Logger
+	DefaultContextLogger Logger
 
 	// LevelColors are used by TerminalWriter's terminalDefaultFormatLevel to color
 	// log levels.
